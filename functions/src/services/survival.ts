@@ -105,16 +105,18 @@ export function createSurvivalService(store: SurvivalStore) {
           input.questionId,
           input.choice,
         );
+        const activityDay = dayKey(now);
         const [day, summary] = await Promise.all([
-          writer.day(dayKey(now)),
+          writer.day(activityDay),
           writer.summary(),
         ]);
         const activity = advanceActivity(now, day, summary, "SURVIVAL", 1);
         if (activity.day) writer.saveDay(activity.day);
         writer.saveSummary(activity.summary);
-        writer.save(update.session);
+        const session = { ...update.session, activityDay };
+        writer.save(session);
         return {
-          game: survivalView(update.session),
+          game: survivalView(session),
           feedback: update.feedback,
         };
       }),

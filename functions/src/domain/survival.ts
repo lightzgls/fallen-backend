@@ -45,6 +45,7 @@ export interface SurvivalSession extends SurvivalProgress {
   streak: number;
   bestStreak: number;
   xp: number;
+  activityDay?: string;
 }
 
 function wave(correct: number) {
@@ -274,6 +275,7 @@ export function survivalView(session: SurvivalSession) {
     health: session.health,
     round,
     stage: session.stage ?? 1,
+    activityDay: session.activityDay ?? null,
     xp: session.xp,
     streak: session.streak,
     correct: session.correct,

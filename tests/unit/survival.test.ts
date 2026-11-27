@@ -11,6 +11,8 @@ import {
 } from "../../functions/src/domain/survival-questions.js";
 import type { SourceWord } from "../../functions/src/domain/dictionary/source.js";
 import { advanceActivity } from "../../functions/src/domain/learning-activity.js";
+import type { SurvivalWriter } from "../../functions/src/contracts/survival.js";
+import { createSurvivalService } from "../../functions/src/services/survival.js";
 
 const sourceRows: SourceWord[] = Array.from({ length: 12 }, (_, i) => ({
   wordId: `word-${i}`,
@@ -102,6 +104,58 @@ describe("Vocabulary Survival", () => {
       enemyHealth: 0,
       question: null,
     });
+  });
+
+  it("keeps the last graded UTC+7 date when stopping after midnight", async () => {
+    const actor = { uid: "learner", contentAdmin: false, authTime: 0 };
+    let session = game();
+    let now = new Date("2026-11-27T16:59:59Z");
+    let savedDay: string | undefined;
+    const writer: SurvivalWriter = {
+      source: async () => ({ source: session.source, words: sourceRows }),
+      session: async () => session,
+      day: async () => undefined,
+      summary: async () => undefined,
+      saveDay: (day) => {
+        savedDay = day.dayKey;
+      },
+      saveSummary: () => {},
+      save: (value) => {
+        session = value;
+      },
+    };
+    const service = createSurvivalService({
+      read: async (_actor, run) => run(writer),
+      command: async (_actor, _name, _input, run) => run(writer, now),
+    });
+    expect(await service.get(actor, { sessionId: session.id })).toHaveProperty(
+      "activityDay",
+      null,
+    );
+    const answer = await service.answer(actor, {
+      sessionId: session.id,
+      expectedVersion: session.version,
+      commandId: "answer",
+      questionId: session.question!.id,
+      choice: 0,
+    });
+    expect(answer.game.activityDay).toBe("2026-11-27");
+    expect(savedDay).toBe(answer.game.activityDay);
+    now = new Date("2026-11-27T17:00:00Z");
+    const result = await service.stop(actor, {
+      sessionId: session.id,
+      expectedVersion: session.version,
+      commandId: "stop",
+    });
+    expect(result.activityDay).toBe("2026-11-27");
+    expect(await service.get(actor, { sessionId: session.id })).toEqual(result);
+    const nextStage = await service.continue(actor, {
+      sessionId: session.id,
+      expectedVersion: session.version,
+      commandId: "continue",
+      review: false,
+    });
+    expect(nextStage.activityDay).toBeNull();
   });
 
   it("carries new words between stages and provides a short review after a loss", () => {
