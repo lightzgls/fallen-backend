@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { objectId, sourceSchema, version } from "../domain/values.js";
+import type { Actor } from "./callable.js";
+import type { SourceRead } from "../domain/dictionary/source.js";
+import type { SurvivalSession } from "../domain/survival.js";
+import type { Data } from "../shared/types.js";
+
+export const survivalSourceInput = z.object({ source: sourceSchema }).strict();
+export const startSurvivalInput = survivalSourceInput.extend({
+  commandId: objectId,
+});
+export const survivalSessionInput = z.object({ sessionId: objectId }).strict();
+export const survivalWriteInput = survivalSessionInput.extend({
+  commandId: objectId,
+  expectedVersion: version,
+});
+export const survivalAnswerInput = survivalWriteInput.extend({
+  questionId: objectId,
+  choice: z.number().int().min(0).max(3),
+});
+
+export interface SurvivalReader {
+  source(source: z.output<typeof sourceSchema>): Promise<SourceRead>;
+  session(id: string): Promise<SurvivalSession | undefined>;
+}
+
+export interface SurvivalWriter extends SurvivalReader {
+  save(session: SurvivalSession): void;
+}
+
+export interface SurvivalStore {
+  read<T>(
+    actor: Actor,
+    run: (reader: SurvivalReader) => Promise<T>,
+  ): Promise<T>;
+  command(
+    actor: Actor,
+    name: string,
+    input: Data,
+    run: (writer: SurvivalWriter, now: Date) => Promise<Data>,
+  ): Promise<Data>;
+}

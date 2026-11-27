@@ -1,0 +1,108 @@
+import type { z } from "zod";
+import type { Actor } from "../contracts/callable.js";
+import type {
+  SurvivalReader,
+  SurvivalStore,
+  startSurvivalInput,
+  survivalAnswerInput,
+  survivalSessionInput,
+  survivalSourceInput,
+  survivalWriteInput,
+} from "../contracts/survival.js";
+import {
+  eligibleSurvivalWords,
+  survivalWords,
+} from "../domain/survival-questions.js";
+import {
+  answerSurvivalQuestion,
+  correctToWin,
+  newSurvival,
+  survivalView,
+} from "../domain/survival.js";
+import { requireRecord } from "../domain/study-consistency.js";
+import { sourceSchema, stableId } from "../domain/values.js";
+import { fail } from "../shared/errors.js";
+
+async function readBank(
+  reader: SurvivalReader,
+  input: z.output<typeof survivalSourceInput>,
+) {
+  const source = await reader.source(input.source);
+  const bank = survivalWords(source.words);
+  if (Buffer.byteLength(JSON.stringify(bank), "utf8") > 540 * 1024)
+    fail("PAYLOAD_LIMIT");
+  return {
+    source: sourceSchema.parse(source.source),
+    bank,
+    eligible: eligibleSurvivalWords(bank),
+  };
+}
+
+async function current(
+  reader: SurvivalReader,
+  input: z.output<typeof survivalWriteInput>,
+) {
+  const session = requireRecord(
+    await reader.session(input.sessionId),
+    "SESSION_NOT_FOUND",
+  );
+  if (session.version !== input.expectedVersion || session.status !== "ACTIVE")
+    fail("CONFLICT");
+  return session;
+}
+
+export function createSurvivalService(store: SurvivalStore) {
+  return {
+    eligible: (actor: Actor, input: z.output<typeof survivalSourceInput>) =>
+      store.read(actor, async (reader) => {
+        const { eligible } = await readBank(reader, input);
+        return { count: eligible.length, required: correctToWin };
+      }),
+    start: (actor: Actor, input: z.output<typeof startSurvivalInput>) =>
+      store.command(actor, "startSurvival", input, async (writer) => {
+        const { source, bank, eligible } = await readBank(writer, input);
+        const session = newSurvival(
+          stableId(actor.uid, "survival", input.commandId),
+          source,
+          bank,
+          eligible,
+        );
+        writer.save(session);
+        return survivalView(session);
+      }),
+    get: (actor: Actor, input: z.output<typeof survivalSessionInput>) =>
+      store.read(actor, async (reader) =>
+        survivalView(
+          requireRecord(
+            await reader.session(input.sessionId),
+            "SESSION_NOT_FOUND",
+          ),
+        ),
+      ),
+    answer: (actor: Actor, input: z.output<typeof survivalAnswerInput>) =>
+      store.command(actor, "answerSurvival", input, async (writer) => {
+        const update = answerSurvivalQuestion(
+          await current(writer, input),
+          input.questionId,
+          input.choice,
+        );
+        writer.save(update.session);
+        return {
+          game: survivalView(update.session),
+          feedback: update.feedback,
+        };
+      }),
+    stop: (actor: Actor, input: z.output<typeof survivalWriteInput>) =>
+      store.command(actor, "stopSurvival", input, async (writer) => {
+        const session = await current(writer, input);
+        const stopped = {
+          ...session,
+          status: "STOPPED" as const,
+          question: null,
+          version: session.version + 1,
+        };
+        writer.save(stopped);
+        return survivalView(stopped);
+      }),
+  };
+}

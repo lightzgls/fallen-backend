@@ -46,6 +46,13 @@ export {
   getEligibleGameSource,
 } from "./routes/game.js";
 export {
+  getEligibleSurvivalSource,
+  startSurvival,
+  getSurvival,
+  answerSurvival,
+  stopSurvival,
+} from "./routes/survival.js";
+export {
   createDeck,
   openDraft,
   getDraft,
