@@ -89,6 +89,7 @@ export const dayRecord = z
     srsCount: z.number(),
     matchCount: z.number(),
     listenCount: z.number(),
+    survivalCount: z.number().optional(),
   })
   .passthrough();
 export const summaryRecord = z

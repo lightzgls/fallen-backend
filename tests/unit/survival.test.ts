@@ -10,6 +10,7 @@ import {
   survivalWords,
 } from "../../functions/src/domain/survival-questions.js";
 import type { SourceWord } from "../../functions/src/domain/dictionary/source.js";
+import { advanceActivity } from "../../functions/src/domain/learning-activity.js";
 
 const sourceRows: SourceWord[] = Array.from({ length: 12 }, (_, i) => ({
   wordId: `word-${i}`,
@@ -28,6 +29,51 @@ function game() {
 }
 
 describe("Vocabulary Survival", () => {
+  it("counts activity on UTC+7 days without increasing remembered words", () => {
+    const before = new Date("2026-11-27T16:59:59.000Z");
+    const midnight = new Date("2026-11-27T17:00:00.000Z");
+    const legacy = advanceActivity(
+      before,
+      undefined,
+      undefined,
+      "MATCH_MEANINGS",
+      2,
+      0,
+      2,
+    );
+    const sameDay = advanceActivity(
+      before,
+      legacy.day,
+      legacy.summary,
+      "SURVIVAL",
+      1,
+    );
+    expect(sameDay.day).toMatchObject({
+      dayKey: "2026-11-27",
+      totalCount: 3,
+      matchCount: 2,
+      survivalCount: 1,
+    });
+    const nextDay = advanceActivity(
+      midnight,
+      undefined,
+      sameDay.summary,
+      "SURVIVAL",
+      1,
+    );
+    expect(nextDay.day).toMatchObject({
+      dayKey: "2026-11-28",
+      totalCount: 1,
+      matchCount: 0,
+      survivalCount: 1,
+    });
+    expect(nextDay.summary).toMatchObject({
+      matchBest: 2,
+      listenBest: 0,
+      learnedCount: 0,
+      streakAtLastStudyDay: 2,
+    });
+  });
   it("can win on the fifteenth answer with one heart", () => {
     let state = game();
     let heals = 0;

@@ -41,6 +41,8 @@ Mở [admin local](http://127.0.0.1:5173) và [Emulator UI](http://127.0.0.1:400
 
 Java được nhận qua `JAVA_HOME`; script env tự nhận Android Studio JBR nếu chưa cấu hình. Các cổng dùng: Auth9099, Firestore8080, Storage9199, Functions5001, Vite5173, Hosting5000, UI4000. Emulator dừng khi Ctrl+C.
 
+Để thử nhiều ải Sinh tồn từ vựng, đặt `$env:SEED_SURVIVAL = 'true'` trước khi chạy `npm run seed`. Bộ **Hành trình dài** có 30 từ, còn **Đi đây, đi đó** dùng 12 từ để thử một ải.
+
 ## Kiểm tra
 
 ```powershell

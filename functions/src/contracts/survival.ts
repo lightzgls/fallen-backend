@@ -4,6 +4,7 @@ import type { Actor } from "./callable.js";
 import type { SourceRead } from "../domain/dictionary/source.js";
 import type { SurvivalSession } from "../domain/survival.js";
 import type { Data } from "../shared/types.js";
+import type { LearningContext } from "./learning/store.js";
 
 export const survivalSourceInput = z.object({ source: sourceSchema }).strict();
 export const startSurvivalInput = survivalSourceInput.extend({
@@ -27,7 +28,10 @@ export interface SurvivalReader {
   session(id: string): Promise<SurvivalSession | undefined>;
 }
 
-export interface SurvivalWriter extends SurvivalReader {
+export interface SurvivalWriter
+  extends
+    SurvivalReader,
+    Pick<LearningContext, "day" | "summary" | "saveDay" | "saveSummary"> {
   save(session: SurvivalSession): void;
 }
 

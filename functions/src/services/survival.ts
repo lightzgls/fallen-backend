@@ -24,6 +24,8 @@ import {
 import { requireRecord } from "../domain/study-consistency.js";
 import { sourceSchema, stableId } from "../domain/values.js";
 import { fail } from "../shared/errors.js";
+import { advanceActivity } from "../domain/learning-activity.js";
+import { dayKey } from "../shared/clock.js";
 
 async function readBank(
   reader: SurvivalReader,
@@ -97,12 +99,19 @@ export function createSurvivalService(store: SurvivalStore) {
         return survivalView(session);
       }),
     answer: (actor: Actor, input: z.output<typeof survivalAnswerInput>) =>
-      store.command(actor, "answerSurvival", input, async (writer) => {
+      store.command(actor, "answerSurvival", input, async (writer, now) => {
         const update = answerSurvivalQuestion(
           await current(writer, input),
           input.questionId,
           input.choice,
         );
+        const [day, summary] = await Promise.all([
+          writer.day(dayKey(now)),
+          writer.summary(),
+        ]);
+        const activity = advanceActivity(now, day, summary, "SURVIVAL", 1);
+        if (activity.day) writer.saveDay(activity.day);
+        writer.saveSummary(activity.summary);
         writer.save(update.session);
         return {
           game: survivalView(update.session),
