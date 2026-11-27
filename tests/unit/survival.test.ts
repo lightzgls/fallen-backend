@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerSurvivalQuestion,
+  followSurvival,
   newSurvival,
   survivalView,
 } from "../../functions/src/domain/survival.js";
@@ -42,7 +43,8 @@ describe("Vocabulary Survival", () => {
       state = result.session;
     }
     expect(heals).toBe(1);
-    expect(directions.slice(0, 5)).toEqual(Array(5).fill("MEANING"));
+    expect(directions.slice(0, 4)).toEqual(Array(4).fill("MEANING"));
+    expect(directions[4]).toBe("WORD");
     expect(directions.slice(5, 10)).toEqual(Array(5).fill("WORD"));
     expect(directions.slice(10)).toContain("MEANING");
     expect(directions.slice(10)).toContain("WORD");
@@ -53,6 +55,52 @@ describe("Vocabulary Survival", () => {
       incorrect: 3,
       enemyHealth: 0,
       question: null,
+    });
+  });
+
+  it("carries new words between stages and provides a short review after a loss", () => {
+    const bank = survivalWords([
+      ...sourceRows,
+      ...sourceRows.map(({ wordId, word, wordVersion }) => ({
+        wordId: `${wordId}-new`,
+        wordVersion,
+        word: {
+          spelling: `${word.spelling} new`,
+          meanings: [{ text: `${word.meanings[0].text} mới` }],
+        },
+      })),
+    ]);
+    let state = newSurvival(
+      "stage-1",
+      { sourceType: "PERSONAL_VOCABULARY" },
+      bank,
+      eligibleSurvivalWords(bank),
+    );
+    for (let i = 0; i < 3; i++) {
+      const q = state.question!;
+      state = answerSurvivalQuestion(
+        state,
+        q.id,
+        (q.options.indexOf(q.wordId) + 1) % 4,
+      ).session;
+    }
+    const continued = followSurvival("stage-2", state, false);
+    expect(continued.question?.wordId).toBe("word-3");
+    let review = followSurvival("review-1", state, true);
+    expect(review.question?.direction).toBe("WORD");
+    expect(survivalView(review).reviewSize).toBe(3);
+    while (review.question) {
+      const q = review.question;
+      review = answerSurvivalQuestion(
+        review,
+        q.id,
+        (q.options.indexOf(q.wordId) + 1) % 4,
+      ).session;
+    }
+    expect(survivalView(review)).toMatchObject({
+      status: "REVIEWED",
+      health: 3,
+      incorrect: 3,
     });
   });
 

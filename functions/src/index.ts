@@ -48,6 +48,7 @@ export {
 export {
   getEligibleSurvivalSource,
   startSurvival,
+  continueSurvival,
   getSurvival,
   answerSurvival,
   stopSurvival,

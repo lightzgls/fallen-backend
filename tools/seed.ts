@@ -1,6 +1,7 @@
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
 import { db, type Data } from "../functions/src/shared/core.js";
+import { seedSurvivalDeck } from "./survival-demo.js";
 import {
   publishDictionaryManifest,
   type DictionaryManifest,
@@ -40,16 +41,14 @@ for (const [uid, email, contentAdmin] of [
     await db
       .doc(`accountStates/${uid}`)
       .set({ uid, status: "ACTIVE", version: 1, updatedAt: Timestamp.now() });
-    await db
-      .doc(`users/${uid}`)
-      .set({
-        uid,
-        displayName: user.displayName,
-        avatarMode: "DEFAULT",
-        profileVersion: 1,
-        createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
-      });
+    await db.doc(`users/${uid}`).set({
+      uid,
+      displayName: user.displayName,
+      avatarMode: "DEFAULT",
+      profileVersion: 1,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
   }
 }
 const authored = [
@@ -148,6 +147,7 @@ if (!(await db.doc("systemDecks/travel").get()).exists) {
   batch.set(db.doc("config/ai"), { maxSessionsPerDay: 3, version: 1 });
   await batch.commit();
 }
+if (process.env.SEED_SURVIVAL === "true") await seedSurvivalDeck(manifest);
 console.log(
   `Seed ready. Admin: ${adminEmail}; learner: ${learnerEmail}. Password is SEED_PASSWORD or the documented local-only default.`,
 );

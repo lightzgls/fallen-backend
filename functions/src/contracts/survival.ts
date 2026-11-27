@@ -18,6 +18,9 @@ export const survivalAnswerInput = survivalWriteInput.extend({
   questionId: objectId,
   choice: z.number().int().min(0).max(3),
 });
+export const survivalContinueInput = survivalWriteInput.extend({
+  review: z.boolean(),
+});
 
 export interface SurvivalReader {
   source(source: z.output<typeof sourceSchema>): Promise<SourceRead>;

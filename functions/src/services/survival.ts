@@ -5,6 +5,7 @@ import type {
   SurvivalStore,
   startSurvivalInput,
   survivalAnswerInput,
+  survivalContinueInput,
   survivalSessionInput,
   survivalSourceInput,
   survivalWriteInput,
@@ -16,6 +17,7 @@ import {
 import {
   answerSurvivalQuestion,
   correctToWin,
+  followSurvival,
   newSurvival,
   survivalView,
 } from "../domain/survival.js";
@@ -79,6 +81,21 @@ export function createSurvivalService(store: SurvivalStore) {
           ),
         ),
       ),
+    continue: (actor: Actor, input: z.output<typeof survivalContinueInput>) =>
+      store.command(actor, "continueSurvival", input, async (writer) => {
+        const previous = requireRecord(
+          await writer.session(input.sessionId),
+          "SESSION_NOT_FOUND",
+        );
+        if (previous.version !== input.expectedVersion) fail("CONFLICT");
+        const session = followSurvival(
+          stableId(actor.uid, "survival", input.commandId),
+          previous,
+          input.review,
+        );
+        writer.save(session);
+        return survivalView(session);
+      }),
     answer: (actor: Actor, input: z.output<typeof survivalAnswerInput>) =>
       store.command(actor, "answerSurvival", input, async (writer) => {
         const update = answerSurvivalQuestion(

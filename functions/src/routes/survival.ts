@@ -11,6 +11,7 @@ export const survivalHandlers = {
     service.eligible,
   ),
   startSurvival: controller(inputs.startSurvivalInput, service.start),
+  continueSurvival: controller(inputs.survivalContinueInput, service.continue),
   getSurvival: controller(inputs.survivalSessionInput, service.get),
   answerSurvival: controller(inputs.survivalAnswerInput, service.answer),
   stopSurvival: controller(inputs.survivalWriteInput, service.stop),
@@ -22,6 +23,10 @@ export const getEligibleSurvivalSource = callable(
 export const startSurvival = callable(
   "startSurvival",
   survivalHandlers.startSurvival,
+);
+export const continueSurvival = callable(
+  "continueSurvival",
+  survivalHandlers.continueSurvival,
 );
 export const getSurvival = callable(
   "getSurvival",
