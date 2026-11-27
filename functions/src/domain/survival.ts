@@ -19,8 +19,19 @@ interface SurvivalAttempt {
   correct: boolean;
   direction?: SurvivalDirection;
 }
+interface SurvivalMistake {
+  wordId: string;
+  direction: SurvivalDirection;
+}
 
-export interface SurvivalSession {
+interface SurvivalProgress {
+  stage?: number;
+  seenBefore?: string[];
+  reviewOf?: string[];
+  pendingReview?: SurvivalMistake[];
+}
+
+export interface SurvivalSession extends SurvivalProgress {
   id: string;
   version: number;
   source: Source;
@@ -34,8 +45,6 @@ export interface SurvivalSession {
   streak: number;
   bestStreak: number;
   xp: number;
-  seenBefore?: string[];
-  reviewOf?: string[];
 }
 
 function wave(correct: number) {
@@ -56,17 +65,22 @@ function seenWords(session: SurvivalSession) {
   ]);
 }
 
-function firstAnswers(session: SurvivalSession) {
-  const first = new Map<string, boolean>();
-  for (const attempt of session.attempts)
-    if (!first.has(attempt.wordId)) first.set(attempt.wordId, attempt.correct);
-  return first;
-}
-
-function missedWords(session: SurvivalSession) {
-  return [...firstAnswers(session)]
-    .filter(([, correct]) => !correct)
-    .map(([id]) => id);
+function pendingReview(session: SurvivalSession): SurvivalMistake[] {
+  if (session.pendingReview) return session.pendingReview;
+  const pending = new Map<string, SurvivalMistake>();
+  for (const wordId of session.reviewOf ?? [])
+    pending.set(wordId, { wordId, direction: "MEANING" });
+  for (const attempt of session.attempts) {
+    if (!attempt.correct) {
+      pending.set(attempt.wordId, {
+        wordId: attempt.wordId,
+        direction: attempt.direction ?? "MEANING",
+      });
+    } else if (session.reviewOf) {
+      pending.delete(attempt.wordId);
+    }
+  }
+  return [...pending.values()];
 }
 
 function opposite(direction: SurvivalDirection): SurvivalDirection {
@@ -78,6 +92,7 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
   const seen = seenWords(session);
   const recent = new Set(past.slice(-3).map((attempt) => attempt.wordId));
   const completed = new Set(past.map((attempt) => attempt.wordId));
+  const pending = pendingReview(session);
   const fresh = session.eligible.find((id) => !seen.has(id));
   const review = session.reviewOf?.find((id) => !completed.has(id));
   const needsReview = past.find(
@@ -88,11 +103,13 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
         (other) => other.wordId === attempt.wordId && other !== attempt,
       ),
   );
+  const earlierMistake = pending.find((item) => !completed.has(item.wordId));
   const target =
     review ??
     (past.length % 4 === 0 ? needsReview?.wordId : undefined) ??
     fresh ??
     needsReview?.wordId ??
+    earlierMistake?.wordId ??
     session.eligible.find((id) => !recent.has(id) && !completed.has(id)) ??
     session.eligible.find((id) => !recent.has(id)) ??
     session.eligible[0];
@@ -104,13 +121,10 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
   const repeated = [...past]
     .reverse()
     .find((attempt) => attempt.wordId === target);
-  const direction = review
-    ? past.length % 2 === 0
-      ? "WORD"
-      : "MEANING"
-    : repeated?.direction
-      ? opposite(repeated.direction)
-      : baseDirection;
+  const lastDirection =
+    repeated?.direction ??
+    pending.find((item) => item.wordId === target)?.direction;
+  const direction = lastDirection ? opposite(lastDirection) : baseDirection;
   return makeSurvivalQuestion(
     `q${session.attempts.length + 1}`,
     wordFor(session, target),
@@ -125,7 +139,7 @@ export function newSurvival(
   source: Source,
   bank: SurvivalWord[],
   eligible: string[],
-  history?: { seenBefore: string[]; reviewOf?: string[] },
+  progress?: SurvivalProgress,
 ): SurvivalSession {
   if (eligible.length < correctToWin) fail("INSUFFICIENT_GAME_SOURCE");
   const session: SurvivalSession = {
@@ -142,7 +156,7 @@ export function newSurvival(
     streak: 0,
     bestStreak: 0,
     xp: 0,
-    ...history,
+    ...progress,
   };
   return { ...session, question: nextQuestion(session) };
 }
@@ -154,7 +168,10 @@ export function followSurvival(
 ) {
   if (previous.status === "ACTIVE") fail("CONFLICT");
   const seenBefore = [...seenWords(previous)];
-  const reviewOf = review ? missedWords(previous) : undefined;
+  const pending = pendingReview(previous);
+  const reviewOf = review
+    ? pending.slice(0, correctToWin).map((item) => item.wordId)
+    : undefined;
   if (
     review
       ? !reviewOf?.length
@@ -162,7 +179,9 @@ export function followSurvival(
   )
     fail("SOURCE_EXHAUSTED");
   return newSurvival(id, previous.source, previous.bank, previous.eligible, {
+    stage: (previous.stage ?? 1) + Number(!review),
     seenBefore,
+    pendingReview: pending,
     ...(reviewOf ? { reviewOf } : {}),
   });
 }
@@ -189,6 +208,14 @@ export function answerSurvivalQuestion(
     ? session.health
     : session.health - Number(!correct) + Number(healed);
   const streak = correct ? session.streak + 1 : 0;
+  const pending = [...pendingReview(session)];
+  const answered = pending.find((item) => item.wordId === question.wordId);
+  if (correct && reviewing && answered) {
+    pending.splice(pending.indexOf(answered), 1);
+  } else if (!correct) {
+    if (answered) pending.splice(pending.indexOf(answered), 1);
+    pending.push({ wordId: question.wordId, direction: question.direction });
+  }
   const next: SurvivalSession = {
     ...session,
     version: session.version + 1,
@@ -197,6 +224,7 @@ export function answerSurvivalQuestion(
     streak,
     bestStreak: Math.max(session.bestStreak, streak),
     xp: session.xp + (correct ? 100 + (streak % 3 === 0 ? 50 : 0) : 0),
+    pendingReview: pending,
     attempts: [
       ...session.attempts,
       { wordId: question.wordId, direction: question.direction, correct },
@@ -230,10 +258,13 @@ export function answerSurvivalQuestion(
 export function survivalView(session: SurvivalSession) {
   const question = session.question;
   const target = question && wordFor(session, question.wordId);
-  const missed = missedWords(session).map((id) => {
-    const { spelling, meaning } = wordFor(session, id);
-    return { id, spelling, meaning };
-  });
+  const missed =
+    session.status === "ACTIVE"
+      ? []
+      : pendingReview(session).map(({ wordId }) => {
+          const { spelling, meaning } = wordFor(session, wordId);
+          return { id: wordId, spelling, meaning };
+        });
   const round = wave(session.correct);
   const seen = seenWords(session);
   return {
@@ -242,16 +273,19 @@ export function survivalView(session: SurvivalSession) {
     status: session.status,
     health: session.health,
     round,
+    stage: session.stage ?? 1,
     xp: session.xp,
     streak: session.streak,
     correct: session.correct,
     bestStreak: session.bestStreak,
     incorrect: session.attempts.length - session.correct,
-    practiced: firstAnswers(session).size,
+    practiced: new Set(session.attempts.map((attempt) => attempt.wordId)).size,
+    seenCount: seen.size,
+    sourceSize: session.eligible.length,
     remainingWords: session.eligible.filter((id) => !seen.has(id)).length,
     reviewSize: session.reviewOf?.length ?? 0,
     enemyHealth: (round * correctPerWave - session.correct) * 20,
-    missed: session.status === "ACTIVE" ? [] : missed,
+    missed,
     question: question &&
       target && {
         id: question.id,

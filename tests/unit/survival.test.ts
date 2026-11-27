@@ -132,6 +132,11 @@ describe("Vocabulary Survival", () => {
     }
     const continued = followSurvival("stage-2", state, false);
     expect(continued.question?.wordId).toBe("word-3");
+    expect(survivalView(continued)).toMatchObject({
+      stage: 2,
+      seenCount: 3,
+      sourceSize: 24,
+    });
     let review = followSurvival("review-1", state, true);
     expect(review.question?.direction).toBe("WORD");
     expect(survivalView(review).reviewSize).toBe(3);
@@ -148,6 +153,61 @@ describe("Vocabulary Survival", () => {
       health: 3,
       incorrect: 3,
     });
+  });
+
+  it("retains misses across stages and only reruns the still-missed word after review", () => {
+    let first = game();
+    const missed = first.question!;
+    first = answerSurvivalQuestion(
+      first,
+      missed.id,
+      (missed.options.indexOf(missed.wordId) + 1) % 4,
+    ).session;
+    const next = followSurvival(
+      "second-stage",
+      { ...first, status: "STOPPED", question: null },
+      false,
+    );
+    expect(next.question?.wordId).toBe("word-1");
+    const second = next.question!;
+    const lost = answerSurvivalQuestion(
+      next,
+      second.id,
+      (second.options.indexOf(second.wordId) + 1) % 4,
+    ).session;
+    const stopped = { ...lost, status: "STOPPED" as const, question: null };
+    const review = followSurvival("review", stopped, true);
+    expect(survivalView(review)).toMatchObject({
+      stage: 2,
+      reviewSize: 2,
+      seenCount: 2,
+    });
+    expect(review.question).toMatchObject({
+      wordId: missed.wordId,
+      direction: "WORD",
+    });
+    const question = review.question!;
+    const correct = answerSurvivalQuestion(
+      review,
+      question.id,
+      question.options.indexOf(question.wordId),
+    ).session;
+    const remaining = correct.question!;
+    const done = answerSurvivalQuestion(
+      correct,
+      remaining.id,
+      (remaining.options.indexOf(remaining.wordId) + 1) % 4,
+    ).session;
+    expect(survivalView(done).missed.map((word) => word.id)).toEqual([
+      second.wordId,
+    ]);
+    const retry = followSurvival("review-retry", done, true);
+    expect(retry.question).toMatchObject({
+      wordId: second.wordId,
+      direction: "MEANING",
+    });
+    expect(retry.reviewOf).toHaveLength(1);
+    expect(followSurvival("third-stage", done, false).stage).toBe(3);
   });
 
   it("loses after three wrong answers and keeps the words to practice", () => {
