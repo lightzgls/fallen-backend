@@ -16,6 +16,10 @@ import { fail } from "../shared/errors.js";
 export const correctPerWave = 4;
 export const correctToWin = 12;
 export const survivalHearts = 3;
+const bossStart = correctPerWave * 2;
+const damagePerUnit = 20;
+export const survivalSkills = ["BASIC", "FIRE", "GUARD", "MEND"] as const;
+export type SurvivalSkill = (typeof survivalSkills)[number];
 
 type SurvivalStatus = "ACTIVE" | "WON" | "LOST" | "STOPPED" | "REVIEWED";
 interface SurvivalAttempt {
@@ -30,6 +34,7 @@ interface SurvivalMistake {
 
 interface SurvivalProgress {
   challengeMode?: SurvivalMode;
+  skill?: SurvivalSkill;
   stage?: number;
   seenBefore?: string[];
   reviewOf?: string[];
@@ -60,10 +65,27 @@ export interface SurvivalSession extends SurvivalProgress {
   bestStreak: number;
   xp: number;
   activityDay?: string;
+  attackUnits?: number;
+  bossStreak?: number;
+  bossMastered?: boolean;
+  skillUsed?: boolean;
+  leafUsed?: boolean;
+  earnedLeaves?: number;
 }
 
 function wave(correct: number) {
   return Math.min(3, Math.floor(correct / correctPerWave) + 1);
+}
+
+function attackUnits(session: SurvivalSession) {
+  return session.attackUnits ?? session.correct;
+}
+
+function bossStreak(session: SurvivalSession) {
+  return (
+    session.bossStreak ??
+    Math.max(0, Math.min(session.correct - bossStart, session.streak))
+  );
 }
 
 function wordFor(session: SurvivalSession, id: string) {
@@ -128,7 +150,7 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
     session.eligible.find((id) => !recent.has(id) && !completed.has(id)) ??
     session.eligible.find((id) => !recent.has(id)) ??
     session.eligible[0];
-  const currentWave = wave(session.correct);
+  const currentWave = wave(attackUnits(session));
   const baseDirection: SurvivalDirection =
     session.challengeMode && past.length === 1
       ? "WORD"
@@ -214,6 +236,7 @@ export function followSurvival(
   id: string,
   previous: SurvivalSession,
   review: boolean,
+  skill = previous.skill,
 ) {
   if (previous.status === "ACTIVE") fail("CONFLICT");
   const seenBefore = [...seenWords(previous)];
@@ -234,8 +257,61 @@ export function followSurvival(
     ...(previous.challengeMode
       ? { challengeMode: previous.challengeMode }
       : {}),
+    ...(skill ? { skill } : {}),
     ...(reviewOf ? { reviewOf } : {}),
   });
+}
+
+export function useSurvivalLeaf(session: SurvivalSession): SurvivalSession {
+  if (
+    session.status !== "ACTIVE" ||
+    !session.skill ||
+    session.reviewOf ||
+    session.leafUsed ||
+    session.health >= survivalHearts
+  )
+    fail("LEAF_UNAVAILABLE");
+  return {
+    ...session,
+    version: session.version + 1,
+    health: session.health + 1,
+    leafUsed: true,
+  };
+}
+
+function playTurn(session: SurvivalSession, correct: boolean, streak: number) {
+  const previousUnits = attackUnits(session);
+  const enemy = wave(previousUnits);
+  const enemyUnits = enemy * correctPerWave - previousUnits;
+  const skill =
+    session.reviewOf || session.skillUsed ? undefined : session.skill;
+  const guarded = !correct && skill === "GUARD";
+  const fire = correct && skill === "FIRE" && streak >= 3 && enemyUnits >= 2;
+  const damageUnits = correct ? (fire ? 2 : 1) : 0;
+  const units = previousUnits + damageUnits;
+  const healed =
+    !session.reviewOf &&
+    previousUnits < bossStart &&
+    units === bossStart &&
+    session.health < survivalHearts;
+  const healthAfterHit =
+    session.health -
+    Number(!correct && !guarded && !session.reviewOf) +
+    Number(healed);
+  const mended =
+    correct &&
+    skill === "MEND" &&
+    streak >= 3 &&
+    healthAfterHit < survivalHearts;
+  const triggered = guarded || fire || mended ? skill : undefined;
+  return {
+    enemy,
+    units,
+    damageUnits,
+    healed,
+    health: healthAfterHit + Number(mended),
+    triggered,
+  };
 }
 
 export function answerSurvivalQuestion(
@@ -264,19 +340,20 @@ export function answerSurvivalQuestion(
       : choice.toLowerCase() === solution.spelling.toLowerCase();
   const score = session.correct + Number(correct);
   const reviewing = session.reviewOf != null;
-  const healed =
-    !reviewing &&
-    score === 8 &&
-    session.correct === 7 &&
-    session.health < survivalHearts;
-  const health = reviewing
-    ? session.health
-    : session.health - Number(!correct) + Number(healed);
   const streak = correct ? session.streak + 1 : 0;
+  const turn = playTurn(session, correct, streak);
   const direction = question.challenge ? "WORD" : question.direction;
-  const bossCombo = Math.min(score - 8, streak);
+  const bossCombo =
+    !reviewing && correct && turn.enemy === 3 ? bossStreak(session) + 1 : 0;
   const bossBonus =
-    session.challengeMode && !reviewing && correct && bossCombo === 3 ? 75 : 0;
+    (session.challengeMode || session.skill) &&
+    !reviewing &&
+    correct &&
+    bossCombo === 3
+      ? 75
+      : 0;
+  const bossMastered = session.bossMastered === true || bossCombo === 3;
+  const won = !reviewing && turn.units === correctToWin;
   const pending = [...pendingReview(session)];
   const answered = pending.find((item) => item.wordId === question.wordId);
   if (correct && reviewing && answered) {
@@ -288,9 +365,14 @@ export function answerSurvivalQuestion(
   const next: SurvivalSession = {
     ...session,
     version: session.version + 1,
-    health,
+    health: turn.health,
     correct: score,
     streak,
+    attackUnits: turn.units,
+    bossStreak: bossCombo,
+    ...(bossMastered ? { bossMastered } : {}),
+    ...(turn.triggered ? { skillUsed: true } : {}),
+    ...(won && session.skill ? { earnedLeaves: bossMastered ? 2 : 1 } : {}),
     bestStreak: Math.max(session.bestStreak, streak),
     xp:
       session.xp +
@@ -305,9 +387,9 @@ export function answerSurvivalQuestion(
       ? session.attempts.length + 1 === session.reviewOf?.length
         ? "REVIEWED"
         : "ACTIVE"
-      : health === 0
+      : turn.health === 0
         ? "LOST"
-        : score === correctToWin
+        : won
           ? "WON"
           : "ACTIVE",
     question: null,
@@ -318,7 +400,9 @@ export function answerSurvivalQuestion(
     feedback: {
       correct,
       correctIndex: question.challenge === "SPELLING" ? -1 : choiceIndex,
-      healed,
+      healed: turn.healed,
+      damage: reviewing ? 0 : turn.damageUnits * damagePerUnit,
+      ...(turn.triggered ? { skillTriggered: turn.triggered } : {}),
       ...(bossBonus ? { bossBonus } : {}),
       answer: survivalLabel(
         solution,
@@ -328,7 +412,7 @@ export function answerSurvivalQuestion(
   };
 }
 
-export function survivalView(session: SurvivalSession) {
+export function survivalView(session: SurvivalSession, leaves = 0) {
   const question = session.question;
   const target = question && wordFor(session, question.wordId);
   const missed =
@@ -338,7 +422,8 @@ export function survivalView(session: SurvivalSession) {
           const { spelling, meaning } = wordFor(session, wordId);
           return { id: wordId, spelling, meaning };
         });
-  const round = wave(session.correct);
+  const units = attackUnits(session);
+  const round = wave(units);
   const seen = seenWords(session);
   return {
     id: session.id,
@@ -353,8 +438,8 @@ export function survivalView(session: SurvivalSession) {
     correct: session.correct,
     bestStreak: session.bestStreak,
     bossCombo:
-      session.challengeMode && !session.reviewOf
-        ? Math.max(0, Math.min(session.correct - 8, session.streak))
+      (session.challengeMode || session.skill) && !session.reviewOf
+        ? bossStreak(session)
         : null,
     incorrect: session.attempts.length - session.correct,
     practiced: new Set(session.attempts.map((attempt) => attempt.wordId)).size,
@@ -362,7 +447,18 @@ export function survivalView(session: SurvivalSession) {
     sourceSize: session.eligible.length,
     remainingWords: session.eligible.filter((id) => !seen.has(id)).length,
     reviewSize: session.reviewOf?.length ?? 0,
-    enemyHealth: (round * correctPerWave - session.correct) * 20,
+    enemyHealth: (round * correctPerWave - units) * damagePerUnit,
+    ...(session.skill
+      ? {
+          kit: {
+            skill: session.skill,
+            skillUsed: session.skillUsed === true,
+            leafUsed: session.leafUsed === true,
+            leaves,
+            earnedLeaves: session.earnedLeaves ?? 0,
+          },
+        }
+      : {}),
     missed,
     question: question &&
       target && {

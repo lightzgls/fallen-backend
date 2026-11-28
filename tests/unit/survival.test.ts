@@ -4,6 +4,9 @@ import {
   followSurvival,
   newSurvival,
   survivalView,
+  useSurvivalLeaf,
+  type SurvivalSession,
+  type SurvivalSkill,
 } from "../../functions/src/domain/survival.js";
 import {
   eligibleSurvivalWords,
@@ -20,30 +23,157 @@ const sourceRows: SourceWord[] = Array.from({ length: 12 }, (_, i) => ({
   word: { spelling: `word ${i}`, meanings: [{ text: `nghĩa ${i}` }] },
 }));
 
-function game() {
+function game(skill?: SurvivalSkill) {
   const bank = survivalWords(sourceRows);
   return newSurvival(
     "survival-1",
     { sourceType: "PERSONAL_VOCABULARY" },
     bank,
     eligibleSurvivalWords(bank),
+    skill ? { skill } : undefined,
+  );
+}
+
+function answer(session: SurvivalSession, correct: boolean) {
+  const question = session.question!;
+  const right = question.options.indexOf(question.wordId);
+  return answerSurvivalQuestion(
+    session,
+    question.id,
+    correct ? right : (right + 1) % 4,
   );
 }
 
 describe("Vocabulary Survival", () => {
+  it("uses Fire once and advances the fight by damage without adding a correct answer", () => {
+    let session = game("FIRE");
+    for (let index = 0; index < 2; index++) {
+      const hit = answer(session, true);
+      expect(hit.feedback.damage).toBe(20);
+      expect(hit.feedback.skillTriggered).toBeUndefined();
+      session = hit.session;
+    }
+    const fire = answer(session, true);
+    expect(fire.feedback).toMatchObject({ damage: 40, skillTriggered: "FIRE" });
+    expect(survivalView(fire.session)).toMatchObject({
+      correct: 3,
+      round: 2,
+      enemyHealth: 80,
+      kit: { skillUsed: true },
+    });
+    const next = answer(fire.session, true);
+    expect(next.feedback.damage).toBe(20);
+    expect(next.feedback.skillTriggered).toBeUndefined();
+    session = next.session;
+    while (session.question) session = answer(session, true).session;
+    expect(survivalView(session)).toMatchObject({
+      status: "WON",
+      correct: 11,
+      enemyHealth: 0,
+      kit: { earnedLeaves: 2 },
+    });
+  });
+
+  it("shields one mistake and permits one healing leaf per stage without grading a word", () => {
+    const ready = game("GUARD");
+    expect(() => useSurvivalLeaf(ready)).toThrow("LEAF_UNAVAILABLE");
+    const blocked = answer(ready, false);
+    expect(blocked.feedback).toMatchObject({
+      correct: false,
+      skillTriggered: "GUARD",
+    });
+    expect(blocked.session.health).toBe(3);
+    const hurt = answer(blocked.session, false).session;
+    expect(hurt.health).toBe(2);
+    const restored = useSurvivalLeaf(hurt);
+    expect(restored).toMatchObject({
+      health: 3,
+      version: hurt.version + 1,
+      leafUsed: true,
+    });
+    expect(restored.question).toEqual(hurt.question);
+    expect(restored.attempts).toEqual(hurt.attempts);
+    const injuredAgain = answer(restored, false).session;
+    expect(injuredAgain.health).toBe(2);
+    expect(() => useSurvivalLeaf(injuredAgain)).toThrow("LEAF_UNAVAILABLE");
+    const stopped = {
+      ...injuredAgain,
+      status: "STOPPED" as const,
+      question: null,
+    };
+    const next = followSurvival("next", stopped, false, "MEND");
+    expect(survivalView(next)).toMatchObject({
+      stage: 2,
+      kit: {
+        skill: "MEND",
+        skillUsed: false,
+        leafUsed: false,
+        earnedLeaves: 0,
+      },
+    });
+    const review = followSurvival("review", stopped, true);
+    expect(() => useSurvivalLeaf(review)).toThrow("LEAF_UNAVAILABLE");
+  });
+
+  it("heals once on an eligible streak and awards a single leaf without a Boss streak", () => {
+    let session = game("MEND");
+    for (let index = 0; index < 3; index++)
+      session = answer(session, true).session;
+    expect(session.skillUsed).toBeUndefined();
+    session = answer(session, false).session;
+    for (let index = 0; index < 2; index++)
+      session = answer(session, true).session;
+    const restored = answer(session, true);
+    expect(restored.feedback.skillTriggered).toBe("MEND");
+    expect(restored.session.health).toBe(3);
+    session = restored.session;
+    for (let index = 0; index < 2; index++)
+      session = answer(session, true).session;
+    for (const correct of [true, false, true, false, true, true]) {
+      const outcome = answer(session, correct);
+      expect(outcome.feedback.skillTriggered).toBeUndefined();
+      session = outcome.session;
+    }
+    expect(survivalView(session)).toMatchObject({
+      status: "WON",
+      health: 1,
+      kit: { earnedLeaves: 1 },
+    });
+  });
+
   it("mixes six question types, grades spelling permutations, and awards a Boss streak", () => {
-    const terms = ["journey", "station", "passport", "brave", "ticket", "suitcase", "travel case"];
+    const terms = [
+      "journey",
+      "station",
+      "passport",
+      "brave",
+      "ticket",
+      "suitcase",
+      "travel case",
+    ];
     const words = sourceRows.map((row, index) => ({
       ...row,
       word: {
         ...row.word,
         spelling: terms[index] ?? row.word.spelling,
-        meanings: [{ text: `nghĩa ${index}`, ...(index === 2 ? { example: "Keep your passport nearby." } : {}) }],
+        meanings: [
+          {
+            text: `nghĩa ${index}`,
+            ...(index === 2 ? { example: "Keep your passport nearby." } : {}),
+          },
+        ],
       },
     }));
-    const bank = survivalWords(words, new Map([["word-5", ["word-6"]]]), new Set(["word-4"]));
+    const bank = survivalWords(
+      words,
+      new Map([["word-5", ["word-6"]]]),
+      new Set(["word-4"]),
+    );
     let session = newSurvival(
-      "mixed", { sourceType: "PERSONAL_VOCABULARY" }, bank, eligibleSurvivalWords(bank),
+      "mixed",
+      { sourceType: "PERSONAL_VOCABULARY" },
+      bank,
+      eligibleSurvivalWords(bank),
       { challengeMode: "MIXED_WITH_AUDIO" },
     );
     const challenges = [];
@@ -53,7 +183,9 @@ describe("Vocabulary Survival", () => {
       const view = survivalView(session).question!;
       challenges.push(view.challenge ?? view.direction);
       const target = bank.find((word) => word.id === question.wordId)!;
-      let input: number | string = question.options.indexOf(question.solution ?? question.wordId);
+      let input: number | string = question.options.indexOf(
+        question.solution ?? question.wordId,
+      );
       switch (view.challenge) {
         case "BLANK":
           expect(view.prompt).toBe("Keep your ___ nearby.");
@@ -66,9 +198,16 @@ describe("Vocabulary Survival", () => {
         case "SPELLING":
           expect(view.options).toEqual([]);
           expect(view.letters?.join("")).not.toBe(target.spelling);
-          expect(() => answerSurvivalQuestion(session, question.id, 0)).toThrow("VALIDATION_FAILED");
-          expect(() => answerSurvivalQuestion(session, question.id, "zzzzz")).toThrow("VALIDATION_FAILED");
-          expect(answerSurvivalQuestion(session, question.id, "vebar").feedback.correct).toBe(false);
+          expect(() => answerSurvivalQuestion(session, question.id, 0)).toThrow(
+            "VALIDATION_FAILED",
+          );
+          expect(() =>
+            answerSurvivalQuestion(session, question.id, "zzzzz"),
+          ).toThrow("VALIDATION_FAILED");
+          expect(
+            answerSurvivalQuestion(session, question.id, "vebar").feedback
+              .correct,
+          ).toBe(false);
           input = target.spelling;
           break;
         case "SYNONYM":
@@ -83,7 +222,14 @@ describe("Vocabulary Survival", () => {
       bonus += answer.feedback.bossBonus ?? 0;
       session = answer.session;
     }
-    expect(challenges.slice(0, 6)).toEqual(["MEANING", "WORD", "BLANK", "SPELLING", "LISTEN", "SYNONYM"]);
+    expect(challenges.slice(0, 6)).toEqual([
+      "MEANING",
+      "WORD",
+      "BLANK",
+      "SPELLING",
+      "LISTEN",
+      "SYNONYM",
+    ]);
     expect(session.status).toBe("WON");
     expect(bonus).toBe(75);
   });
@@ -173,10 +319,12 @@ describe("Vocabulary Survival", () => {
       session: async () => session,
       day: async () => undefined,
       summary: async () => undefined,
+      leaves: async () => 0,
       saveDay: (day) => {
         savedDay = day.dayKey;
       },
       saveSummary: () => {},
+      saveLeaves: () => {},
       save: (value) => {
         session = value;
       },

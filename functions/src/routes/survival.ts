@@ -7,7 +7,7 @@ import { createSurvivalService } from "../services/survival.js";
 const service = createSurvivalService(firebaseSurvivalStore);
 export const survivalHandlers = {
   getEligibleSurvivalSource: controller(
-    inputs.survivalSourceInput,
+    inputs.survivalEligibleInput,
     service.eligible,
   ),
   startSurvival: controller(inputs.startSurvivalInput, service.start),
@@ -15,6 +15,7 @@ export const survivalHandlers = {
   getSurvival: controller(inputs.survivalSessionInput, service.get),
   answerSurvival: controller(inputs.survivalAnswerInput, service.answer),
   stopSurvival: controller(inputs.survivalWriteInput, service.stop),
+  useSurvivalLeaf: controller(inputs.survivalWriteInput, service.useLeaf),
 };
 export const getEligibleSurvivalSource = callable(
   "getEligibleSurvivalSource",
@@ -39,4 +40,8 @@ export const answerSurvival = callable(
 export const stopSurvival = callable(
   "stopSurvival",
   survivalHandlers.stopSurvival,
+);
+export const useSurvivalLeaf = callable(
+  "useSurvivalLeaf",
+  survivalHandlers.useSurvivalLeaf,
 );

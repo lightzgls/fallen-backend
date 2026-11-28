@@ -70,6 +70,10 @@ function survivalRef(actor: Actor, id: string) {
   return db.doc(`users/${actor.uid}/survivalSessions/${id}`);
 }
 
+function chestRef(actor: Actor) {
+  return db.doc(`users/${actor.uid}/survivalInventory/chest`);
+}
+
 function reader(actor: Actor, tx?: Transaction) {
   return {
     ...createLearningReads(actor, tx),
@@ -79,6 +83,11 @@ function reader(actor: Actor, tx?: Transaction) {
       const ref = survivalRef(actor, id);
       const snap = await (tx ? tx.get(ref) : ref.get());
       return snap.data() as SurvivalSession | undefined;
+    },
+    async leaves() {
+      const ref = chestRef(actor);
+      const snap = await (tx ? tx.get(ref) : ref.get());
+      return (snap.data()?.leaves as number | undefined) ?? 0;
     },
   };
 }
@@ -96,6 +105,9 @@ export const firebaseSurvivalStore: SurvivalStore = {
           ...createLearningWrites(actor, tx),
           save(session) {
             tx.set(survivalRef(actor, session.id), session);
+          },
+          saveLeaves(leaves) {
+            tx.set(chestRef(actor), { leaves });
           },
         },
         now.toDate(),

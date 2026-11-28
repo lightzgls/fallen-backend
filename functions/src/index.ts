@@ -52,6 +52,7 @@ export {
   getSurvival,
   answerSurvival,
   stopSurvival,
+  useSurvivalLeaf,
 } from "./routes/survival.js";
 export {
   createDeck,
