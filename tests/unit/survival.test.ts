@@ -51,6 +51,84 @@ function answer(
 }
 
 describe("Vocabulary Survival", () => {
+  it("retries the defeated wave with fresh combat stats and opens the next stage after winning", async () => {
+    const actor = { uid: "learner", contentAdmin: false, authTime: 0 };
+    const now = new Date("2026-11-27T17:00:00.000Z");
+    const sessions = new Map<string, SurvivalSession>();
+    let unlocked = 1;
+    const source = game().source;
+    const writer: SurvivalWriter = {
+      source: async () => ({ source, words: sourceRows }),
+      unlockedStage: async () => unlocked,
+      saveUnlockedStage: (_source, stage) => {
+        unlocked = stage;
+      },
+      session: async (id) => sessions.get(id),
+      leaves: async () => 0,
+      day: async () => undefined,
+      summary: async () => undefined,
+      saveDay: () => {},
+      saveSummary: () => {},
+      saveLeaves: () => {},
+      save: (value) => {
+        sessions.set(value.id, value);
+      },
+    };
+    const service = createSurvivalService({
+      read: async (_actor, run) => run(writer),
+      command: async (_actor, _name, _input, run) => run(writer, now),
+    });
+    await expect(
+      service.start(actor, { source, commandId: "locked", stage: 2 }),
+    ).rejects.toThrow("CONFLICT");
+    const started = await service.start(actor, {
+      source,
+      commandId: "first",
+      stage: 1,
+      tactical: true,
+    });
+    let session = sessions.get(started.id as string)!;
+    let index = 0;
+    const submit = async (correct: boolean) => {
+      const question = session.question!;
+      const right = question.options.indexOf(question.wordId);
+      await service.answer(actor, {
+        sessionId: session.id,
+        commandId: `answer-${index++}`,
+        expectedVersion: session.version,
+        questionId: question.id,
+        choice: correct ? right : (right + 1) % 4,
+      });
+      session = sessions.get(session.id)!;
+    };
+    for (let turn = 0; turn < 4; turn++) await submit(true);
+    while (session.status === "ACTIVE") await submit(false);
+    expect(survivalView(session).journey?.retryWave).toBe(2);
+    const tried = await service.continue(actor, {
+      sessionId: session.id,
+      commandId: "retry",
+      expectedVersion: session.version,
+      review: false,
+      replay: "WAVE",
+    });
+    expect(tried).toMatchObject({
+      round: 2,
+      correct: 0,
+      health: 3,
+      xp: 0,
+      enemyHealth: 80,
+    });
+    session = sessions.get(tried.id as string)!;
+    while (session.status === "ACTIVE") await submit(true);
+    expect(survivalView(session).journey).toMatchObject({
+      unlocked: 2,
+      goalMet: true,
+    });
+    await expect(
+      service.start(actor, { source, commandId: "opened", stage: 2 }),
+    ).resolves.toMatchObject({ stage: 2 });
+  });
+
   it("starts with words due today and records answer explanations independently from SRS", async () => {
     const now = new Date("2026-11-27T17:00:00.000Z");
     const actor = { uid: "learner", contentAdmin: false, authTime: 0 };

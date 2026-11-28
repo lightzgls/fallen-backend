@@ -19,9 +19,11 @@ import {
   answerSurvivalQuestion,
   correctToWin,
   followSurvival,
+  journeyStages,
   newSurvival,
   survivalView,
   useSurvivalLeaf,
+  type SurvivalSession,
 } from "../domain/survival.js";
 import { requireRecord } from "../domain/study-consistency.js";
 import { sourceSchema, stableId } from "../domain/values.js";
@@ -63,11 +65,26 @@ async function current(
   return session;
 }
 
+async function refreshJourney(
+  reader: SurvivalReader,
+  session: SurvivalSession,
+) {
+  if (!session.campaign) return session;
+  const unlocked = await reader.unlockedStage?.(session.source);
+  return {
+    ...session,
+    campaign: {
+      ...session.campaign,
+      unlocked: unlocked ?? session.campaign.unlocked,
+    },
+  };
+}
+
 export function createSurvivalService(store: SurvivalStore) {
   return {
     eligible: (actor: Actor, input: z.output<typeof survivalEligibleInput>) =>
       store.read(actor, async (reader) => {
-        const [{ eligible }, leaves] = await Promise.all([
+        const [{ source, eligible }, leaves] = await Promise.all([
           readBank(reader, input),
           input.includeLoot ? reader.leaves() : undefined,
         ]);
@@ -75,6 +92,14 @@ export function createSurvivalService(store: SurvivalStore) {
           count: eligible.length,
           required: correctToWin,
           ...(leaves !== undefined ? { leaves } : {}),
+          ...(input.includeJourney
+            ? {
+                journey: {
+                  unlocked: (await reader.unlockedStage?.(source)) ?? 1,
+                  stages: journeyStages(eligible.length),
+                },
+              }
+            : {}),
         };
       }),
     start: (actor: Actor, input: z.output<typeof startSurvivalInput>) =>
@@ -92,6 +117,16 @@ export function createSurvivalService(store: SurvivalStore) {
           dueIds.has(id) ? 0 : rememberedIds.has(id) ? 1 : 2;
         bank.sort((left, right) => priority(left.id) - priority(right.id));
         eligible.sort((left, right) => priority(left) - priority(right));
+        const unlocked =
+          input.stage !== undefined
+            ? ((await writer.unlockedStage?.(source)) ?? 1)
+            : undefined;
+        if (
+          input.stage !== undefined &&
+          (input.stage > (unlocked ?? 1) ||
+            input.stage > journeyStages(eligible.length))
+        )
+          fail("CONFLICT");
         const session = newSurvival(
           stableId(actor.uid, "survival", input.commandId),
           source,
@@ -103,6 +138,9 @@ export function createSurvivalService(store: SurvivalStore) {
               : {}),
             ...(input.skill ? { skill: input.skill } : {}),
             ...(input.tactical ? { combat: { energy: 0, cooldown: 0 } } : {}),
+            ...(unlocked !== undefined
+              ? { stage: input.stage, campaign: { unlocked, missedHearts: 0 } }
+              : {}),
           },
         );
         const leaves = session.skill ? await writer.leaves() : 0;
@@ -115,7 +153,10 @@ export function createSurvivalService(store: SurvivalStore) {
           await reader.session(input.sessionId),
           "SESSION_NOT_FOUND",
         );
-        return survivalView(session, session.skill ? await reader.leaves() : 0);
+        return survivalView(
+          await refreshJourney(reader, session),
+          session.skill ? await reader.leaves() : 0,
+        );
       }),
     continue: (actor: Actor, input: z.output<typeof survivalContinueInput>) =>
       store.command(actor, "continueSurvival", input, async (writer) => {
@@ -126,9 +167,10 @@ export function createSurvivalService(store: SurvivalStore) {
         if (previous.version !== input.expectedVersion) fail("CONFLICT");
         const session = followSurvival(
           stableId(actor.uid, "survival", input.commandId),
-          previous,
+          await refreshJourney(writer, previous),
           input.review,
           input.skill,
+          input.replay,
         );
         const leaves = session.skill ? await writer.leaves() : 0;
         writer.save(session);
@@ -143,15 +185,25 @@ export function createSurvivalService(store: SurvivalStore) {
           input.action,
         );
         const activityDay = dayKey(now);
-        const [day, summary, leaves] = await Promise.all([
+        const won =
+          update.session.status === "WON" && update.session.campaign != null;
+        const [day, summary, leaves, played] = await Promise.all([
           writer.day(activityDay),
           writer.summary(),
           update.session.skill ? writer.leaves() : 0,
+          won ? refreshJourney(writer, update.session) : update.session,
         ]);
         const activity = advanceActivity(now, day, summary, "SURVIVAL", 1);
         if (activity.day) writer.saveDay(activity.day);
         writer.saveSummary(activity.summary);
-        const session = { ...update.session, activityDay };
+        const session = { ...played, activityDay };
+        if (won && session.campaign) {
+          const unlocked = (session.stage ?? 1) + 1;
+          if (unlocked > session.campaign.unlocked) {
+            writer.saveUnlockedStage?.(session.source, unlocked);
+            session.campaign = { ...session.campaign, unlocked };
+          }
+        }
         const earned = session.earnedLeaves ?? 0;
         if (earned > 0) writer.saveLeaves(leaves + earned);
         writer.save(session);

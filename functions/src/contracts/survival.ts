@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { objectId, sourceSchema, version } from "../domain/values.js";
+import {
+  objectId,
+  sourceSchema,
+  version,
+  type Source,
+} from "../domain/values.js";
 import type { Actor } from "./callable.js";
 import type { SourceRead } from "../domain/dictionary/source.js";
 import { survivalSkills, type SurvivalSession } from "../domain/survival.js";
@@ -10,12 +15,14 @@ import type { LearningContext } from "./learning/store.js";
 export const survivalSourceInput = z.object({ source: sourceSchema }).strict();
 export const survivalEligibleInput = survivalSourceInput.extend({
   includeLoot: z.boolean().optional(),
+  includeJourney: z.boolean().optional(),
 });
 export const startSurvivalInput = survivalSourceInput.extend({
   commandId: objectId,
   challengeMode: z.enum(["MIXED", "MIXED_WITH_AUDIO"]).optional(),
   skill: z.enum(survivalSkills).optional(),
   tactical: z.boolean().optional(),
+  stage: z.number().int().positive().optional(),
 });
 export const survivalSessionInput = z.object({ sessionId: objectId }).strict();
 export const survivalWriteInput = survivalSessionInput.extend({
@@ -40,13 +47,19 @@ export const survivalContinueInput = survivalWriteInput
   .extend({
     review: z.boolean(),
     skill: z.enum(survivalSkills).optional(),
+    replay: z.enum(["WAVE", "STAGE"]).optional(),
   })
-  .refine((input) => !input.review || input.skill === undefined);
+  .refine(
+    (input) =>
+      !input.review ||
+      (input.skill === undefined && input.replay === undefined),
+  );
 
 export interface SurvivalReader {
   source(source: z.output<typeof sourceSchema>): Promise<SourceRead>;
   duePlans?: LearningContext["duePlans"];
   rememberedMemories?: LearningContext["rememberedMemories"];
+  unlockedStage?(source: Source): Promise<number>;
   synonyms?(words: SourceRead["words"]): Promise<Map<string, string[]>>;
   listenable?(wordIds: string[]): Promise<Set<string>>;
   session(id: string): Promise<SurvivalSession | undefined>;
@@ -59,6 +72,7 @@ export interface SurvivalWriter
     Pick<LearningContext, "day" | "summary" | "saveDay" | "saveSummary"> {
   save(session: SurvivalSession): void;
   saveLeaves(leaves: number): void;
+  saveUnlockedStage?(source: Source, stage: number): void;
 }
 
 export interface SurvivalStore {

@@ -3,12 +3,14 @@ import type { Actor } from "../../contracts/callable.js";
 import type { SurvivalStore } from "../../contracts/survival.js";
 import type { SourceWord } from "../../domain/dictionary/source.js";
 import type { SurvivalSession } from "../../domain/survival.js";
+import type { Source } from "../../domain/values.js";
 import { assertActive } from "../firebase/access.js";
 import { command } from "../firebase/commands.js";
 import { db } from "../firebase/runtime.js";
 import { createLearningReads } from "../learning/reads.js";
 import { createLearningWrites } from "../learning/writes.js";
 import { resolveRelease } from "../dictionary/word-reader.js";
+import { hash } from "../../shared/values.js";
 
 async function synonyms(words: SourceWord[], tx?: Transaction) {
   const pairs = new Map<string, string[]>();
@@ -74,6 +76,12 @@ function chestRef(actor: Actor) {
   return db.doc(`users/${actor.uid}/survivalInventory/chest`);
 }
 
+function pathRef(actor: Actor, source: Source) {
+  return db.doc(
+    `users/${actor.uid}/survivalJourneys/${hash(source).slice(0, 32)}`,
+  );
+}
+
 function reader(actor: Actor, tx?: Transaction) {
   return {
     ...createLearningReads(actor, tx),
@@ -88,6 +96,11 @@ function reader(actor: Actor, tx?: Transaction) {
       const ref = chestRef(actor);
       const snap = await (tx ? tx.get(ref) : ref.get());
       return (snap.data()?.leaves as number | undefined) ?? 0;
+    },
+    async unlockedStage(source: Source) {
+      const ref = pathRef(actor, source);
+      const snap = await (tx ? tx.get(ref) : ref.get());
+      return (snap.data()?.unlocked as number | undefined) ?? 1;
     },
   };
 }
@@ -108,6 +121,9 @@ export const firebaseSurvivalStore: SurvivalStore = {
           },
           saveLeaves(leaves) {
             tx.set(chestRef(actor), { leaves });
+          },
+          saveUnlockedStage(source, unlocked) {
+            tx.set(pathRef(actor, source), { unlocked });
           },
         },
         now.toDate(),

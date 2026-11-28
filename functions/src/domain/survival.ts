@@ -50,6 +50,13 @@ interface SurvivalProgress {
   reviewOf?: string[];
   pendingReview?: SurvivalMistake[];
   combat?: SurvivalCombat;
+  campaign?: {
+    unlocked: number;
+    missedHearts: number;
+    retryRound?: number;
+    goalMet?: boolean;
+  };
+  attackUnits?: number;
 }
 
 const challengeOrder: (SurvivalChallenge | null)[] = [
@@ -76,7 +83,6 @@ export interface SurvivalSession extends SurvivalProgress {
   bestStreak: number;
   xp: number;
   activityDay?: string;
-  attackUnits?: number;
   bossStreak?: number;
   bossMastered?: boolean;
   skillUsed?: boolean;
@@ -86,6 +92,18 @@ export interface SurvivalSession extends SurvivalProgress {
 
 function wave(correct: number) {
   return Math.min(3, Math.floor(correct / correctPerWave) + 1);
+}
+
+export function journeyStages(wordCount: number) {
+  return Math.max(3, Math.ceil(wordCount / correctToWin));
+}
+
+function sideGoal(session: SurvivalSession) {
+  return (session.stage ?? 1) % 2 === 0 &&
+    session.skill &&
+    session.skill !== "BASIC"
+    ? "CAST_SKILL"
+    : "KEEP_HEARTS";
 }
 
 function attackUnits(session: SurvivalSession) {
@@ -187,7 +205,9 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
     session.bank,
     session.id,
   );
-  const kind = challengeOrder[past.length % challengeOrder.length];
+  const variation = session.campaign ? (session.stage ?? 1) - 1 : 0;
+  const kind =
+    challengeOrder[(past.length + variation) % challengeOrder.length];
   if (!session.challengeMode || !kind || review || lastDirection)
     return question;
   if (kind === "LISTEN" && session.challengeMode !== "MIXED_WITH_AUDIO")
@@ -253,22 +273,40 @@ export function followSurvival(
   previous: SurvivalSession,
   review: boolean,
   skill = previous.skill,
+  replay?: "WAVE" | "STAGE",
 ) {
   if (previous.status === "ACTIVE") fail("CONFLICT");
+  const stage = previous.stage ?? 1;
+  const campaign = previous.campaign;
+  const retryRound =
+    campaign?.retryRound ??
+    (previous.status === "LOST" || previous.status === "STOPPED"
+      ? wave(attackUnits(previous))
+      : undefined);
+  if (replay && (!campaign || (replay === "WAVE" && retryRound === undefined)))
+    fail("VALIDATION_FAILED");
   const seenBefore = [...seenWords(previous)];
   const pending = pendingReview(previous);
   const reviewOf = review
     ? pending.slice(0, correctToWin).map((item) => item.wordId)
     : undefined;
-  if (
-    review
-      ? !reviewOf?.length
-      : !previous.eligible.some((word) => !seenBefore.includes(word))
-  )
-    fail("SOURCE_EXHAUSTED");
+  if (review && !reviewOf?.length) fail("SOURCE_EXHAUSTED");
+  if (!review && !replay) {
+    if (
+      campaign &&
+      (stage + 1 > campaign.unlocked ||
+        stage >= journeyStages(previous.eligible.length))
+    )
+      fail("CONFLICT");
+    if (
+      !campaign &&
+      !previous.eligible.some((word) => !seenBefore.includes(word))
+    )
+      fail("SOURCE_EXHAUSTED");
+  }
   return newSurvival(id, previous.source, previous.bank, previous.eligible, {
-    stage: (previous.stage ?? 1) + Number(!review),
-    seenBefore,
+    stage: stage + Number(!review && !replay),
+    seenBefore: replay === "STAGE" ? (previous.seenBefore ?? []) : seenBefore,
     pendingReview: pending,
     ...(previous.challengeMode
       ? { challengeMode: previous.challengeMode }
@@ -276,6 +314,18 @@ export function followSurvival(
     ...(skill ? { skill } : {}),
     ...(previous.combat ? { combat: { energy: 0, cooldown: 0 } } : {}),
     ...(reviewOf ? { reviewOf } : {}),
+    ...(campaign
+      ? {
+          campaign: {
+            unlocked: campaign.unlocked,
+            missedHearts: 0,
+            ...(review && retryRound !== undefined ? { retryRound } : {}),
+          },
+        }
+      : {}),
+    ...(replay === "WAVE" && retryRound !== undefined
+      ? { attackUnits: (retryRound - 1) * correctPerWave }
+      : {}),
   });
 }
 
@@ -406,6 +456,13 @@ export function answerSurvivalQuestion(
       : 0;
   const bossMastered = session.bossMastered === true || bossCombo === 3;
   const won = !reviewing && turn.units === correctToWin;
+  const missedHearts = (session.campaign?.missedHearts ?? 0) + turn.healthLost;
+  const goalMet =
+    session.campaign &&
+    won &&
+    (sideGoal(session) === "CAST_SKILL"
+      ? (turn.combat?.skillUses ?? 0) > 0
+      : missedHearts === 0);
   const pending = [...pendingReview(session)];
   const answered = pending.find((item) => item.wordId === question.wordId);
   if (correct && reviewing && answered) {
@@ -425,12 +482,22 @@ export function answerSurvivalQuestion(
     ...(bossMastered ? { bossMastered } : {}),
     ...(turn.spentPassive ? { skillUsed: true } : {}),
     ...(turn.combat ? { combat: turn.combat } : {}),
+    ...(session.campaign
+      ? {
+          campaign: {
+            ...session.campaign,
+            missedHearts,
+            ...(goalMet ? { goalMet } : {}),
+          },
+        }
+      : {}),
     ...(won && session.skill ? { earnedLeaves: bossMastered ? 2 : 1 } : {}),
     bestStreak: Math.max(session.bestStreak, streak),
     xp:
       session.xp +
       (correct ? 100 + (streak % 3 === 0 ? 50 : 0) : 0) +
-      bossBonus,
+      bossBonus +
+      (goalMet ? 100 : 0),
     pendingReview: pending,
     attempts: [
       ...session.attempts,
@@ -516,6 +583,21 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     remainingWords: session.eligible.filter((id) => !seen.has(id)).length,
     reviewSize: session.reviewOf?.length ?? 0,
     enemyHealth: (round * correctPerWave - units) * damagePerUnit,
+    ...(session.campaign
+      ? {
+          journey: {
+            unlocked: session.campaign.unlocked,
+            stages: journeyStages(session.eligible.length),
+            retryWave:
+              session.campaign.retryRound ??
+              (session.status === "LOST" || session.status === "STOPPED"
+                ? round
+                : null),
+            objective: sideGoal(session),
+            goalMet: session.campaign.goalMet === true,
+          },
+        }
+      : {}),
     ...(session.combat && !session.reviewOf
       ? {
           combat: {
