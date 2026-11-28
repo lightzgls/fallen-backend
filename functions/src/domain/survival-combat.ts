@@ -1,0 +1,66 @@
+import { fail } from "../shared/errors.js";
+
+export const survivalCommands = ["ATTACK", "GUARD", "SKILL"] as const;
+export type SurvivalCommand = (typeof survivalCommands)[number];
+export type SurvivalIntent = "CHARGE" | "LEAF" | "WARD" | "BREATH" | "FRENZY";
+
+export const maxSurvivalEnergy = 5;
+export const guardCost = 1;
+export const skillCost = 3;
+export const skillCooldown = 2;
+
+export interface SurvivalCombat {
+  energy: number;
+  cooldown: number;
+  skillUses?: number;
+}
+
+export function monsterIntent(
+  round: number,
+  remainingUnits: number,
+  attempts: number,
+): SurvivalIntent {
+  if (round === 3) return remainingUnits <= 2 ? "FRENZY" : "BREATH";
+  if (round === 2) return attempts % 3 === 0 ? "WARD" : "LEAF";
+  return "CHARGE";
+}
+
+export function validateCombatCommand(
+  combat: SurvivalCombat | undefined,
+  command: SurvivalCommand,
+  canUseSkill: boolean,
+) {
+  if (command === "ATTACK") return;
+  if (!combat) fail("VALIDATION_FAILED");
+  if (command === "GUARD" && combat.energy >= guardCost) return;
+  if (
+    command === "SKILL" &&
+    canUseSkill &&
+    combat.energy >= skillCost &&
+    combat.cooldown === 0
+  )
+    return;
+  fail("VALIDATION_FAILED");
+}
+
+export function resolveCombat(
+  combat: SurvivalCombat,
+  command: SurvivalCommand,
+  correct: boolean,
+  streak: number,
+  energyLost: number,
+): SurvivalCombat {
+  const spent =
+    command === "SKILL" ? skillCost : command === "GUARD" ? guardCost : 0;
+  const charge =
+    correct && command === "ATTACK" ? 1 + Number(streak % 3 === 0) : 0;
+  return {
+    energy: Math.max(
+      0,
+      Math.min(maxSurvivalEnergy, combat.energy - spent + charge - energyLost),
+    ),
+    cooldown:
+      command === "SKILL" ? skillCooldown : Math.max(0, combat.cooldown - 1),
+    skillUses: (combat.skillUses ?? 0) + Number(command === "SKILL"),
+  };
+}

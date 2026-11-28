@@ -90,6 +90,7 @@ export function createSurvivalService(store: SurvivalStore) {
               ? { challengeMode: input.challengeMode }
               : {}),
             ...(input.skill ? { skill: input.skill } : {}),
+            ...(input.tactical ? { combat: { energy: 0, cooldown: 0 } } : {}),
           },
         );
         const leaves = session.skill ? await writer.leaves() : 0;
@@ -127,6 +128,7 @@ export function createSurvivalService(store: SurvivalStore) {
           await current(writer, input),
           input.questionId,
           input.typedAnswer ?? input.choice!,
+          input.action,
         );
         const activityDay = dayKey(now);
         const [day, summary, leaves] = await Promise.all([

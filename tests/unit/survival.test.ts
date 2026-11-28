@@ -16,6 +16,7 @@ import type { SourceWord } from "../../functions/src/domain/dictionary/source.js
 import { advanceActivity } from "../../functions/src/domain/learning-activity.js";
 import type { SurvivalWriter } from "../../functions/src/contracts/survival.js";
 import { createSurvivalService } from "../../functions/src/services/survival.js";
+import type { SurvivalCommand } from "../../functions/src/domain/survival-combat.js";
 
 const sourceRows: SourceWord[] = Array.from({ length: 12 }, (_, i) => ({
   wordId: `word-${i}`,
@@ -34,17 +35,98 @@ function game(skill?: SurvivalSkill) {
   );
 }
 
-function answer(session: SurvivalSession, correct: boolean) {
+function answer(
+  session: SurvivalSession,
+  correct: boolean,
+  action?: SurvivalCommand,
+) {
   const question = session.question!;
   const right = question.options.indexOf(question.wordId);
   return answerSurvivalQuestion(
     session,
     question.id,
     correct ? right : (right + 1) % 4,
+    action,
   );
 }
 
 describe("Vocabulary Survival", () => {
+  it("spends energy on defense and a skill and waits two answered turns before casting again", () => {
+    let session: SurvivalSession = {
+      ...game("FIRE"),
+      combat: { energy: 0, cooldown: 0 },
+    };
+    expect(() => answer(session, false, "GUARD")).toThrow("VALIDATION_FAILED");
+    session = answer(session, true).session;
+    const block = answer(session, false, "GUARD");
+    expect(block.feedback).toMatchObject({ blocked: true, healthLost: 0 });
+    expect(block.session).toMatchObject({
+      health: 3,
+      combat: { energy: 0, cooldown: 0 },
+    });
+    session = { ...block.session, combat: { energy: 5, cooldown: 0 } };
+    const cast = answer(session, true, "SKILL");
+    expect(cast.feedback).toMatchObject({ damage: 40, skillTriggered: "FIRE" });
+    expect(cast.session.combat).toEqual({
+      energy: 2,
+      cooldown: 2,
+      skillUses: 1,
+    });
+    session = answer(cast.session, true).session;
+    expect(session.combat?.energy).toBe(3);
+    expect(() => answer(session, true, "SKILL")).toThrow("VALIDATION_FAILED");
+    session = answer(session, true).session;
+    expect(session.combat).toMatchObject({ energy: 5, cooldown: 0 });
+    expect(answer(session, true, "SKILL").session.combat?.skillUses).toBe(2);
+  });
+
+  it("telegraphs elite defense and reveals the Boss energy drain at half health", () => {
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0 },
+    };
+    for (let count = 0; count < 4; count++)
+      session = answer(session, true).session;
+    expect(survivalView(session).combat?.intent).toBe("LEAF");
+    session = answer(session, true).session;
+    session = answer(session, true).session;
+    expect(survivalView(session).combat?.intent).toBe("WARD");
+    const ward = answer(session, false);
+    expect(ward.feedback).toMatchObject({ intent: "WARD", healthLost: 0 });
+    session = ward.session;
+    for (let count = 0; count < 2; count++)
+      session = answer(session, true).session;
+    expect(survivalView(session).combat?.intent).toBe("BREATH");
+    for (let count = 0; count < 2; count++)
+      session = answer(session, true).session;
+    expect(survivalView(session).combat?.intent).toBe("FRENZY");
+    const charged = session.combat!.energy;
+    const frenzy = answer(session, false);
+    expect(frenzy.feedback).toMatchObject({ intent: "FRENZY", healthLost: 1 });
+    expect(frenzy.session.combat?.energy).toBe(charged - 2);
+    expect(answer(session, false, "GUARD").session.combat?.energy).toBe(
+      charged - 1,
+    );
+  });
+
+  it("keeps tactical combat available after a review without giving the review combat effects", () => {
+    const start: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0 },
+    };
+    const stopped = {
+      ...answer(start, false).session,
+      status: "STOPPED" as const,
+      question: null,
+    };
+    const review = followSurvival("review", stopped, true);
+    expect(survivalView(review).combat).toBeUndefined();
+    const reviewed = answer(review, true).session;
+    expect(
+      survivalView(followSurvival("next", reviewed, false)).combat,
+    ).toMatchObject({ energy: 0, intent: "CHARGE" });
+  });
+
   it("uses Fire once and advances the fight by damage without adding a correct answer", () => {
     let session = game("FIRE");
     for (let index = 0; index < 2; index++) {
