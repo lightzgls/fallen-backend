@@ -51,6 +51,65 @@ function answer(
 }
 
 describe("Vocabulary Survival", () => {
+  it("starts with words due today and records answer explanations independently from SRS", async () => {
+    const now = new Date("2026-11-27T17:00:00.000Z");
+    const actor = { uid: "learner", contentAdmin: false, authTime: 0 };
+    const writer: SurvivalWriter = {
+      source: async () => ({ source: game().source, words: sourceRows }),
+      duePlans: async (date) => {
+        expect(date).toBe("2026-11-28");
+        return [
+          {
+            wordId: "word-9",
+            dueDate: date,
+            level: 1,
+            cycleId: "cycle",
+            version: 1,
+          },
+        ];
+      },
+      rememberedMemories: async () => [
+        { wordId: "word-7", everRemembered: true, version: 1 },
+      ],
+      session: async () => undefined,
+      leaves: async () => 0,
+      day: async () => undefined,
+      summary: async () => undefined,
+      saveDay: () => {},
+      saveSummary: () => {},
+      saveLeaves: () => {},
+      save: (value) => {
+        session = value;
+      },
+    };
+    let session = game();
+    const service = createSurvivalService({
+      read: async (_actor, run) => run(writer),
+      command: async (_actor, _name, _input, run) => run(writer, now),
+    });
+    await service.start(actor, {
+      source: session.source,
+      commandId: "start",
+      tactical: true,
+    });
+    expect(session.question?.wordId).toBe("word-9");
+    const miss = answer(session, false);
+    expect(miss.feedback.explanation).toMatchObject({
+      spelling: "word 9",
+      meaning: "nghĩa 9",
+    });
+    expect(miss.session.question?.wordId).toBe("word-7");
+    session = {
+      ...answer(miss.session, true).session,
+      status: "STOPPED",
+      question: null,
+    };
+    expect(survivalView(session)).toMatchObject({
+      missed: [{ id: "word-9" }],
+      correctWords: [{ id: "word-7" }],
+    });
+  });
+
   it("spends energy on defense and a skill and waits two answered turns before casting again", () => {
     let session: SurvivalSession = {
       ...game("FIRE"),

@@ -8,6 +8,7 @@ export interface SurvivalWord {
   meaning: string;
   spellings: string[];
   meanings: string[];
+  example?: string;
   blank?: string;
   listen?: boolean;
   synonyms?: string[];
@@ -51,7 +52,11 @@ export function survivalWords(
     const sense = focus ?? senses[0];
     const meaning = sense?.text;
     if (!spelling || typeof meaning !== "string" || !meaning.trim()) return [];
-    const blank = gap(sense?.example, spelling);
+    const example =
+      typeof sense?.example === "string" && sense.example.length <= 150
+        ? sense.example.trim()
+        : undefined;
+    const blank = gap(example, spelling);
     const links = synonyms?.get(wordId);
     return [
       {
@@ -63,6 +68,7 @@ export function survivalWords(
           ...(Array.isArray(word.otherSpellings) ? word.otherSpellings : []),
         ]),
         meanings: labels(senses.map((sense) => sense?.text)),
+        ...(example ? { example } : {}),
         ...(blank ? { blank } : {}),
         ...(listenable?.has(wordId) ? { listen: true } : {}),
         ...(links?.length ? { synonyms: links } : {}),

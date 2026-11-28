@@ -106,6 +106,11 @@ function wordFor(session: SurvivalSession, id: string) {
   );
 }
 
+function wordResult(session: SurvivalSession, id: string) {
+  const { spelling, meaning, example } = wordFor(session, id);
+  return { id, spelling, meaning, ...(example ? { example } : {}) };
+}
+
 function seenWords(session: SurvivalSession) {
   return new Set([
     ...(session.seenBefore ?? []),
@@ -464,6 +469,7 @@ export function answerSurvivalQuestion(
         solution,
         question.challenge ? "WORD" : question.direction,
       ),
+      ...(!correct ? { explanation: wordResult(session, solution.id) } : {}),
     },
   };
 }
@@ -471,13 +477,19 @@ export function answerSurvivalQuestion(
 export function survivalView(session: SurvivalSession, leaves = 0) {
   const question = session.question;
   const target = question && wordFor(session, question.wordId);
-  const missed =
-    session.status === "ACTIVE"
-      ? []
-      : pendingReview(session).map(({ wordId }) => {
-          const { spelling, meaning } = wordFor(session, wordId);
-          return { id: wordId, spelling, meaning };
-        });
+  const completed = session.status !== "ACTIVE";
+  const missed = completed
+    ? pendingReview(session).map(({ wordId }) => wordResult(session, wordId))
+    : [];
+  const correctWords = completed
+    ? [
+        ...new Set(
+          session.attempts
+            .filter((attempt) => attempt.correct)
+            .map(({ wordId }) => wordId),
+        ),
+      ].map((id) => wordResult(session, id))
+    : [];
   const units = attackUnits(session);
   const round = wave(units);
   const seen = seenWords(session);
@@ -531,6 +543,7 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
         }
       : {}),
     missed,
+    correctWords,
     question: question &&
       target && {
         id: question.id,

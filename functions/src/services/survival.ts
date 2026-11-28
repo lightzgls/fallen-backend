@@ -78,8 +78,20 @@ export function createSurvivalService(store: SurvivalStore) {
         };
       }),
     start: (actor: Actor, input: z.output<typeof startSurvivalInput>) =>
-      store.command(actor, "startSurvival", input, async (writer) => {
-        const { source, bank, eligible } = await readBank(writer, input);
+      store.command(actor, "startSurvival", input, async (writer, now) => {
+        const [{ source, bank, eligible }, due, remembered] = await Promise.all(
+          [
+            readBank(writer, input),
+            input.tactical ? writer.duePlans?.(dayKey(now)) : undefined,
+            input.tactical ? writer.rememberedMemories?.() : undefined,
+          ],
+        );
+        const dueIds = new Set(due?.map(({ wordId }) => wordId));
+        const rememberedIds = new Set(remembered?.map(({ wordId }) => wordId));
+        const priority = (id: string) =>
+          dueIds.has(id) ? 0 : rememberedIds.has(id) ? 1 : 2;
+        bank.sort((left, right) => priority(left.id) - priority(right.id));
+        eligible.sort((left, right) => priority(left) - priority(right));
         const session = newSurvival(
           stableId(actor.uid, "survival", input.commandId),
           source,

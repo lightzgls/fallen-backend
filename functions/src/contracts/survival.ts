@@ -45,6 +45,8 @@ export const survivalContinueInput = survivalWriteInput
 
 export interface SurvivalReader {
   source(source: z.output<typeof sourceSchema>): Promise<SourceRead>;
+  duePlans?: LearningContext["duePlans"];
+  rememberedMemories?: LearningContext["rememberedMemories"];
   synonyms?(words: SourceRead["words"]): Promise<Map<string, string[]>>;
   listenable?(wordIds: string[]): Promise<Set<string>>;
   session(id: string): Promise<SurvivalSession | undefined>;
