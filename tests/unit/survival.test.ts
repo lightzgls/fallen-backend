@@ -349,10 +349,20 @@ describe("Vocabulary Survival", () => {
     session = ward.session;
     for (let count = 0; count < 2; count++)
       session = answer(session, true).session;
-    expect(survivalView(session).combat?.intent).toBe("BREATH");
-    for (let count = 0; count < 2; count++)
-      session = answer(session, true).session;
-    expect(survivalView(session).combat?.intent).toBe("FRENZY");
+    expect(survivalView(session)).toMatchObject({
+      bossPhase: "NORMAL",
+      combat: { intent: "BREATH" },
+    });
+    const firstHit = answer(session, true);
+    expect(firstHit.feedback.bossEnraged).toBeUndefined();
+    const enrage = answer(firstHit.session, true);
+    expect(enrage.feedback.bossEnraged).toBe(true);
+    session = enrage.session;
+    expect(survivalView(session)).toMatchObject({
+      bossPhase: "ENRAGED",
+      combat: { intent: "FRENZY" },
+    });
+    expect(answer(session, true).feedback.bossEnraged).toBeUndefined();
     const charged = session.combat!.energy;
     const frenzy = answer(session, false);
     expect(frenzy.feedback).toMatchObject({ intent: "FRENZY", healthLost: 1 });

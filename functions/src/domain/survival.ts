@@ -13,6 +13,7 @@ import {
 import { requireRecord } from "./study-consistency.js";
 import { fail } from "../shared/errors.js";
 import {
+  bossPhase,
   guardCost,
   maxSurvivalEnergy,
   monsterMove,
@@ -483,6 +484,12 @@ export function answerSurvivalQuestion(
       : 0;
   const bossMastered = session.bossMastered === true || bossCombo === 3;
   const won = !reviewing && turn.units === correctToWin;
+  const bossEnraged =
+    !reviewing &&
+    turn.enemy === 3 &&
+    !won &&
+    bossPhase(correctToWin - attackUnits(session)) === "NORMAL" &&
+    bossPhase(correctToWin - turn.units) === "ENRAGED";
   const missedHearts = (session.campaign?.missedHearts ?? 0) + turn.healthLost;
   const goalMet =
     session.campaign &&
@@ -551,6 +558,7 @@ export function answerSurvivalQuestion(
       damage: reviewing ? 0 : turn.damageUnits * damagePerUnit,
       ...(turn.triggered ? { skillTriggered: turn.triggered } : {}),
       ...(turn.relaxedSave ? { relaxedSave: true } : {}),
+      ...(bossEnraged ? { bossEnraged: true } : {}),
       ...(turn.enemyShield ? { enemyShield: true } : {}),
       ...(turn.combat?.shieldTurns
         ? { shieldRaised: true, comboShield: action !== "GUARD" }
@@ -618,6 +626,9 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     enemyHealth: Math.max(0, (round * correctPerWave - units) * damagePerUnit),
     enemyMaxHealth: correctPerWave * damagePerUnit,
     baseDamage: damagePerUnit,
+    ...(round === 3 && !session.reviewOf
+      ? { bossPhase: bossPhase(correctToWin - units) }
+      : {}),
     ...(session.campaign
       ? {
           journey: {

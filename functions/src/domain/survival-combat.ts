@@ -10,6 +10,11 @@ export const skillCost = 3;
 export const skillCooldown = 2;
 export const currentCombatRules = 2;
 const shieldCombo = 5;
+const bossEnrageUnits = 2;
+
+export function bossPhase(remainingUnits: number) {
+  return remainingUnits <= bossEnrageUnits ? "ENRAGED" : "NORMAL";
+}
 
 export interface SurvivalCombat {
   energy: number;
@@ -27,7 +32,8 @@ export function monsterMove(
 ) {
   const tactical = combat.rulesVersion === currentCombatRules;
   let intent: SurvivalIntent = "CHARGE";
-  if (round === 3) intent = remainingUnits <= 2 ? "FRENZY" : "BREATH";
+  if (round === 3)
+    intent = bossPhase(remainingUnits) === "ENRAGED" ? "FRENZY" : "BREATH";
   else if (round === 2)
     intent = (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
   else if (tactical && attempts % 4 === 3) intent = "WARD";
