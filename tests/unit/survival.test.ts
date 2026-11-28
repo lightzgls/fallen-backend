@@ -256,6 +256,83 @@ describe("Vocabulary Survival", () => {
     expect(answer(session, true, "SKILL").session.combat?.skillUses).toBe(2);
   });
 
+  it("carries a successful guard into exactly one subsequent turn", () => {
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0, rulesVersion: 2 },
+    };
+    session = answer(session, true).session;
+    const defended = answer(session, true, "GUARD");
+    expect(defended.feedback).toMatchObject({
+      damage: 20,
+      shieldRaised: true,
+      comboShield: false,
+    });
+    expect(defended.session.combat).toMatchObject({
+      energy: 0,
+      shieldTurns: 1,
+    });
+    const blocked = answer(defended.session, false);
+    expect(blocked.feedback).toMatchObject({ blocked: true, healthLost: 0 });
+    expect(blocked.session.combat?.shieldTurns).toBe(0);
+  });
+
+  it("forecasts an elite charge and deducts the same amount of energy when it lands", () => {
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0, rulesVersion: 2 },
+    };
+    for (let count = 0; count < 4; count++)
+      session = answer(session, true).session;
+    session = answer(session, false).session;
+    expect(survivalView(session).combat).toMatchObject({
+      intent: "CHARGE",
+      energyLoss: 1,
+      heartLoss: 1,
+    });
+    const charge = answer(session, false);
+    expect(charge.feedback).toMatchObject({
+      intent: "CHARGE",
+      healthLost: 1,
+      energyLost: 1,
+    });
+    expect(charge.session.combat?.energy).toBe(
+      (session.combat?.energy ?? 0) - 1,
+    );
+  });
+
+  it("absorbs only the Fire bonus when the moss is warding and grants a shield at combo five", () => {
+    let guarded: SurvivalSession = {
+      ...game("FIRE"),
+      combat: { energy: 1, cooldown: 0, rulesVersion: 2 },
+    };
+    for (const correct of [true, true, false])
+      guarded = answer(guarded, correct).session;
+    expect(survivalView(guarded).combat).toMatchObject({
+      intent: "WARD",
+      absorbsBonus: true,
+    });
+    const fire = answer(guarded, true, "SKILL");
+    expect(fire.feedback).toMatchObject({
+      damage: 20,
+      enemyShield: true,
+      skillTriggered: "FIRE",
+    });
+
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0, rulesVersion: 2 },
+    };
+    for (let count = 0; count < 4; count++)
+      session = answer(session, true).session;
+    const combo = answer(session, true);
+    expect(combo.feedback).toMatchObject({
+      shieldRaised: true,
+      comboShield: true,
+    });
+    expect(combo.session.combat?.shieldTurns).toBe(1);
+  });
+
   it("telegraphs elite defense and reveals the Boss energy drain at half health", () => {
     let session: SurvivalSession = {
       ...game("BASIC"),

@@ -8,21 +8,38 @@ export const maxSurvivalEnergy = 5;
 export const guardCost = 1;
 export const skillCost = 3;
 export const skillCooldown = 2;
+export const currentCombatRules = 2;
+const shieldCombo = 5;
 
 export interface SurvivalCombat {
   energy: number;
   cooldown: number;
   skillUses?: number;
+  rulesVersion?: typeof currentCombatRules;
+  shieldTurns?: number;
 }
 
-export function monsterIntent(
+export function monsterMove(
   round: number,
   remainingUnits: number,
   attempts: number,
-): SurvivalIntent {
-  if (round === 3) return remainingUnits <= 2 ? "FRENZY" : "BREATH";
-  if (round === 2) return (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
-  return "CHARGE";
+  combat: SurvivalCombat,
+) {
+  const tactical = combat.rulesVersion === currentCombatRules;
+  let intent: SurvivalIntent = "CHARGE";
+  if (round === 3) intent = remainingUnits <= 2 ? "FRENZY" : "BREATH";
+  else if (round === 2)
+    intent = (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
+  else if (tactical && attempts % 4 === 3) intent = "WARD";
+  return {
+    intent,
+    heartLoss: intent === "WARD" ? 0 : 1,
+    energyLoss:
+      intent === "FRENZY"
+        ? 2
+        : Number(tactical && round === 2 && intent === "CHARGE"),
+    absorbsBonus: tactical && intent === "WARD",
+  };
 }
 
 export function validateCombatCommand(
@@ -54,6 +71,8 @@ export function resolveCombat(
     command === "SKILL" ? skillCost : command === "GUARD" ? guardCost : 0;
   const charge =
     correct && command === "ATTACK" ? 1 + Number(streak % 3 === 0) : 0;
+  const renewShield =
+    correct && (command === "GUARD" || streak === shieldCombo);
   return {
     energy: Math.max(
       0,
@@ -62,5 +81,11 @@ export function resolveCombat(
     cooldown:
       command === "SKILL" ? skillCooldown : Math.max(0, combat.cooldown - 1),
     skillUses: (combat.skillUses ?? 0) + Number(command === "SKILL"),
+    ...(combat.rulesVersion === currentCombatRules
+      ? {
+          rulesVersion: currentCombatRules,
+          shieldTurns: Number(renewShield),
+        }
+      : {}),
   };
 }

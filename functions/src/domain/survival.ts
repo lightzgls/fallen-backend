@@ -15,7 +15,7 @@ import { fail } from "../shared/errors.js";
 import {
   guardCost,
   maxSurvivalEnergy,
-  monsterIntent,
+  monsterMove,
   resolveCombat,
   skillCost,
   validateCombatCommand,
@@ -313,7 +313,17 @@ export function followSurvival(
       ? { challengeMode: previous.challengeMode }
       : {}),
     ...(skill ? { skill } : {}),
-    ...(previous.combat ? { combat: { energy: 0, cooldown: 0 } } : {}),
+    ...(previous.combat
+      ? {
+          combat: {
+            energy: 0,
+            cooldown: 0,
+            ...(previous.combat.rulesVersion
+              ? { rulesVersion: previous.combat.rulesVersion }
+              : {}),
+          },
+        }
+      : {}),
     ...(previous.relaxed ? { relaxed: true } : {}),
     ...(reviewOf ? { reviewOf } : {}),
     ...(campaign
@@ -358,20 +368,31 @@ function playTurn(
   const enemy = wave(previousUnits);
   const enemyUnits = enemy * correctPerWave - previousUnits;
   const previousCombat = session.reviewOf ? undefined : session.combat;
-  const intent = previousCombat
-    ? monsterIntent(enemy, enemyUnits, session.attempts.length)
+  const move = previousCombat
+    ? monsterMove(enemy, enemyUnits, session.attempts.length, previousCombat)
     : undefined;
+  const intent = move?.intent;
   const passive =
     session.reviewOf || session.skillUsed ? undefined : session.skill;
   const active = action === "SKILL" ? session.skill : undefined;
   const counter = !correct && !session.reviewOf && intent !== "WARD";
   const manualGuard = counter && (action === "GUARD" || active === "GUARD");
-  const passiveGuard = counter && !manualGuard && passive === "GUARD";
-  const guarded = manualGuard || passiveGuard;
+  const preparedGuard = counter && (previousCombat?.shieldTurns ?? 0) > 0;
+  const passiveGuard =
+    counter && !manualGuard && !preparedGuard && passive === "GUARD";
+  const guarded = manualGuard || preparedGuard || passiveGuard;
   const passiveFire =
-    correct && !active && passive === "FIRE" && streak >= 3 && enemyUnits >= 2;
+    correct &&
+    !active &&
+    passive === "FIRE" &&
+    streak >= 3 &&
+    enemyUnits >= 2 &&
+    !move?.absorbsBonus;
   const fire = correct && (active === "FIRE" || passiveFire);
-  const damageUnits = correct ? Math.min(enemyUnits, fire ? 2 : 1) : 0;
+  const enemyShield = fire && move?.absorbsBonus === true && enemyUnits >= 2;
+  const damageUnits = correct
+    ? Math.min(enemyUnits, fire && !enemyShield ? 2 : 1)
+    : 0;
   const units = previousUnits + damageUnits;
   const healed =
     !session.reviewOf &&
@@ -394,7 +415,7 @@ function playTurn(
   const energyAvailable =
     (previousCombat?.energy ?? 0) - (active ? skillCost : 0);
   const energyLost =
-    intent === "FRENZY" && healthLost > 0 ? Math.min(2, energyAvailable) : 0;
+    healthLost > 0 ? Math.min(move?.energyLoss ?? 0, energyAvailable) : 0;
   const combat =
     previousCombat &&
     resolveCombat(previousCombat, action, correct, streak, energyLost);
@@ -412,6 +433,7 @@ function playTurn(
     healthLost,
     energyLost,
     relaxedSave,
+    enemyShield,
   };
 }
 
@@ -529,6 +551,10 @@ export function answerSurvivalQuestion(
       damage: reviewing ? 0 : turn.damageUnits * damagePerUnit,
       ...(turn.triggered ? { skillTriggered: turn.triggered } : {}),
       ...(turn.relaxedSave ? { relaxedSave: true } : {}),
+      ...(turn.enemyShield ? { enemyShield: true } : {}),
+      ...(turn.combat?.shieldTurns
+        ? { shieldRaised: true, comboShield: action !== "GUARD" }
+        : {}),
       ...(turn.intent
         ? {
             intent: turn.intent,
@@ -571,6 +597,7 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     version: session.version,
     status: session.status,
     health: session.health,
+    maxHealth: survivalHearts,
     round,
     stage: session.stage ?? 1,
     activityDay: session.activityDay ?? null,
@@ -588,7 +615,9 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     sourceSize: session.eligible.length,
     remainingWords: session.eligible.filter((id) => !seen.has(id)).length,
     reviewSize: session.reviewOf?.length ?? 0,
-    enemyHealth: (round * correctPerWave - units) * damagePerUnit,
+    enemyHealth: Math.max(0, (round * correctPerWave - units) * damagePerUnit),
+    enemyMaxHealth: correctPerWave * damagePerUnit,
+    baseDamage: damagePerUnit,
     ...(session.campaign
       ? {
           journey: {
@@ -611,10 +640,11 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
             guardCost,
             skillCost,
             maxEnergy: maxSurvivalEnergy,
-            intent: monsterIntent(
+            ...monsterMove(
               round,
               round * correctPerWave - units,
               session.attempts.length,
+              session.combat,
             ),
           },
         }
