@@ -50,6 +50,7 @@ export {
   startSurvival,
   continueSurvival,
   getSurvival,
+  getLatestSurvival,
   answerSurvival,
   stopSurvival,
   useSurvivalLeaf,

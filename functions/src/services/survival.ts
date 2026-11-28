@@ -80,6 +80,14 @@ async function refreshJourney(
   };
 }
 
+async function view(reader: SurvivalReader, session: SurvivalSession) {
+  const [updated, leaves] = await Promise.all([
+    refreshJourney(reader, session),
+    session.skill ? reader.leaves() : 0,
+  ]);
+  return survivalView(updated, leaves);
+}
+
 export function createSurvivalService(store: SurvivalStore) {
   return {
     eligible: (actor: Actor, input: z.output<typeof survivalEligibleInput>) =>
@@ -145,6 +153,7 @@ export function createSurvivalService(store: SurvivalStore) {
         );
         const leaves = session.skill ? await writer.leaves() : 0;
         writer.save(session);
+        writer.saveLatestSession?.(session.id);
         return survivalView(session, leaves);
       }),
     get: (actor: Actor, input: z.output<typeof survivalSessionInput>) =>
@@ -153,10 +162,13 @@ export function createSurvivalService(store: SurvivalStore) {
           await reader.session(input.sessionId),
           "SESSION_NOT_FOUND",
         );
-        return survivalView(
-          await refreshJourney(reader, session),
-          session.skill ? await reader.leaves() : 0,
-        );
+        return view(reader, session);
+      }),
+    latest: (actor: Actor) =>
+      store.read(actor, async (reader) => {
+        const id = await reader.latestSession?.();
+        const session = id ? await reader.session(id) : undefined;
+        return { game: session ? await view(reader, session) : null };
       }),
     continue: (actor: Actor, input: z.output<typeof survivalContinueInput>) =>
       store.command(actor, "continueSurvival", input, async (writer) => {
@@ -174,6 +186,7 @@ export function createSurvivalService(store: SurvivalStore) {
         );
         const leaves = session.skill ? await writer.leaves() : 0;
         writer.save(session);
+        writer.saveLatestSession?.(session.id);
         return survivalView(session, leaves);
       }),
     answer: (actor: Actor, input: z.output<typeof survivalAnswerInput>) =>

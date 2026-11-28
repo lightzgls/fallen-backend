@@ -56,10 +56,15 @@ describe("Vocabulary Survival", () => {
     const now = new Date("2026-11-27T17:00:00.000Z");
     const sessions = new Map<string, SurvivalSession>();
     let unlocked = 1;
+    let latest: string | undefined;
     const source = game().source;
     const writer: SurvivalWriter = {
       source: async () => ({ source, words: sourceRows }),
       unlockedStage: async () => unlocked,
+      latestSession: async () => latest,
+      saveLatestSession: (id) => {
+        latest = id;
+      },
       saveUnlockedStage: (_source, stage) => {
         unlocked = stage;
       },
@@ -78,6 +83,7 @@ describe("Vocabulary Survival", () => {
       read: async (_actor, run) => run(writer),
       command: async (_actor, _name, _input, run) => run(writer, now),
     });
+    await expect(service.latest(actor)).resolves.toEqual({ game: null });
     await expect(
       service.start(actor, { source, commandId: "locked", stage: 2 }),
     ).rejects.toThrow("CONFLICT");
@@ -86,6 +92,9 @@ describe("Vocabulary Survival", () => {
       commandId: "first",
       stage: 1,
       tactical: true,
+    });
+    await expect(service.latest(actor)).resolves.toMatchObject({
+      game: { id: started.id, status: "ACTIVE" },
     });
     let session = sessions.get(started.id as string)!;
     let index = 0;
@@ -123,6 +132,9 @@ describe("Vocabulary Survival", () => {
     expect(survivalView(session).journey).toMatchObject({
       unlocked: 2,
       goalMet: true,
+    });
+    await expect(service.latest(actor)).resolves.toMatchObject({
+      game: { id: tried.id, status: "WON" },
     });
     await expect(
       service.start(actor, { source, commandId: "opened", stage: 2 }),

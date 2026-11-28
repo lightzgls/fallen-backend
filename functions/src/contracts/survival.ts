@@ -60,6 +60,7 @@ export interface SurvivalReader {
   duePlans?: LearningContext["duePlans"];
   rememberedMemories?: LearningContext["rememberedMemories"];
   unlockedStage?(source: Source): Promise<number>;
+  latestSession?(): Promise<string | undefined>;
   synonyms?(words: SourceRead["words"]): Promise<Map<string, string[]>>;
   listenable?(wordIds: string[]): Promise<Set<string>>;
   session(id: string): Promise<SurvivalSession | undefined>;
@@ -73,6 +74,7 @@ export interface SurvivalWriter
   save(session: SurvivalSession): void;
   saveLeaves(leaves: number): void;
   saveUnlockedStage?(source: Source, stage: number): void;
+  saveLatestSession?(id: string): void;
 }
 
 export interface SurvivalStore {

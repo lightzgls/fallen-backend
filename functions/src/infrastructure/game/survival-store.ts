@@ -82,6 +82,10 @@ function pathRef(actor: Actor, source: Source) {
   );
 }
 
+function latestRef(actor: Actor) {
+  return db.doc(`users/${actor.uid}/survivalJourneys/latest`);
+}
+
 function reader(actor: Actor, tx?: Transaction) {
   return {
     ...createLearningReads(actor, tx),
@@ -101,6 +105,11 @@ function reader(actor: Actor, tx?: Transaction) {
       const ref = pathRef(actor, source);
       const snap = await (tx ? tx.get(ref) : ref.get());
       return (snap.data()?.unlocked as number | undefined) ?? 1;
+    },
+    async latestSession() {
+      const ref = latestRef(actor);
+      const snap = await (tx ? tx.get(ref) : ref.get());
+      return snap.data()?.sessionId as string | undefined;
     },
   };
 }
@@ -124,6 +133,9 @@ export const firebaseSurvivalStore: SurvivalStore = {
           },
           saveUnlockedStage(source, unlocked) {
             tx.set(pathRef(actor, source), { unlocked });
+          },
+          saveLatestSession(sessionId) {
+            tx.set(latestRef(actor), { sessionId });
           },
         },
         now.toDate(),
