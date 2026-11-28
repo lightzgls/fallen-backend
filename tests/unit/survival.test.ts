@@ -51,6 +51,31 @@ function answer(
 }
 
 describe("Vocabulary Survival", () => {
+  it("records vocabulary evidence and returns the exact English casting word", () => {
+    const session = game("BASIC");
+    const question = session.question!;
+    const target = session.bank.find((word) => word.id === question.wordId)!;
+    const choice = question.options.indexOf(target.id);
+    const correct = answerSurvivalQuestion(
+      session,
+      question.id,
+      choice,
+      "ATTACK",
+      1250,
+    );
+    expect(correct.feedback.castWord).toBe(target.spelling);
+    expect(correct.session.attempts[0]).toMatchObject({
+      wordId: target.id,
+      correct: true,
+      questionType: question.direction,
+      responseMs: 1250,
+    });
+    const incorrect = answer(session, false);
+    expect(incorrect.feedback.castWord).toBeUndefined();
+    expect(incorrect.session.attempts[0].responseMs).toBeUndefined();
+    expect(incorrect.session.pendingReview?.[0].wordId).toBe(target.id);
+  });
+
   it("keeps one heart in relaxed mode while retaining each incorrect answer for practice", () => {
     let session: SurvivalSession = {
       ...game("BASIC"),

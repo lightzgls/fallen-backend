@@ -38,6 +38,7 @@ export const survivalAnswerInput = survivalWriteInput
   .extend({
     questionId: objectId,
     action: z.enum(survivalCommands).optional(),
+    responseMs: z.number().int().min(0).max(86_400_000).optional(),
     choice: z.number().int().min(0).max(3).optional(),
     typedAnswer: z
       .string()

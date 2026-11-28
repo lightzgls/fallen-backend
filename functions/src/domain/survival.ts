@@ -37,6 +37,9 @@ interface SurvivalAttempt {
   wordId: string;
   correct: boolean;
   direction?: SurvivalDirection;
+  questionType?: SurvivalDirection | SurvivalChallenge;
+  solutionId?: string;
+  responseMs?: number;
 }
 interface SurvivalMistake {
   wordId: string;
@@ -443,6 +446,7 @@ export function answerSurvivalQuestion(
   questionId: string,
   choice: number | string,
   action: SurvivalCommand = "ATTACK",
+  responseMs?: number,
 ) {
   const question = session.question;
   if (session.status !== "ACTIVE" || !question || question.id !== questionId)
@@ -535,7 +539,14 @@ export function answerSurvivalQuestion(
     pendingReview: pending,
     attempts: [
       ...session.attempts,
-      { wordId: question.wordId, direction, correct },
+      {
+        wordId: question.wordId,
+        direction,
+        correct,
+        questionType: question.challenge ?? question.direction,
+        ...(solution.id !== question.wordId ? { solutionId: solution.id } : {}),
+        ...(responseMs !== undefined ? { responseMs } : {}),
+      },
     ],
     status: reviewing
       ? session.attempts.length + 1 === session.reviewOf?.length
@@ -576,6 +587,7 @@ export function answerSurvivalQuestion(
         solution,
         question.challenge ? "WORD" : question.direction,
       ),
+      ...(correct && !reviewing ? { castWord: solution.spelling } : {}),
       ...(!correct ? { explanation: wordResult(session, solution.id) } : {}),
     },
   };

@@ -207,6 +207,7 @@ export function createSurvivalService(store: SurvivalStore) {
           input.questionId,
           input.typedAnswer ?? input.choice!,
           input.action,
+          input.responseMs,
         );
         const activityDay = dayKey(now);
         const won =
