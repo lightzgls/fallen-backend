@@ -332,6 +332,26 @@ describe("Vocabulary Survival", () => {
     });
   });
 
+  it("limits a finishing skill to the current opponent before starting the next wave at full health", () => {
+    let session: SurvivalSession = {
+      ...game("FIRE"),
+      combat: { energy: 0, cooldown: 0 },
+    };
+    for (const correct of [true, true, false, true])
+      session = answer(session, correct).session;
+    expect(survivalView(session)).toMatchObject({ round: 1, enemyHealth: 20 });
+
+    const finishingBlow = answer(session, true, "SKILL");
+    expect(finishingBlow.feedback).toMatchObject({
+      damage: 20,
+      skillTriggered: "FIRE",
+    });
+    expect(survivalView(finishingBlow.session)).toMatchObject({
+      round: 2,
+      enemyHealth: 80,
+    });
+  });
+
   it("shields one mistake and permits one healing leaf per stage without grading a word", () => {
     const ready = game("GUARD");
     expect(() => useSurvivalLeaf(ready)).toThrow("LEAF_UNAVAILABLE");
