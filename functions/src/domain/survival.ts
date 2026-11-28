@@ -2,6 +2,10 @@ import type { Source } from "./values.js";
 import {
   makeSurvivalQuestion,
   survivalLabel,
+  survivalChallenge,
+  supportsChallenge,
+  type SurvivalChallenge,
+  type SurvivalMode,
   type SurvivalDirection,
   type SurvivalQuestion,
   type SurvivalWord,
@@ -25,11 +29,21 @@ interface SurvivalMistake {
 }
 
 interface SurvivalProgress {
+  challengeMode?: SurvivalMode;
   stage?: number;
   seenBefore?: string[];
   reviewOf?: string[];
   pendingReview?: SurvivalMistake[];
 }
+
+const challengeOrder: (SurvivalChallenge | null)[] = [
+  null,
+  null,
+  "BLANK",
+  "SPELLING",
+  "LISTEN",
+  "SYNONYM",
+];
 
 export interface SurvivalSession extends SurvivalProgress {
   id: string;
@@ -116,9 +130,11 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
     session.eligible[0];
   const currentWave = wave(session.correct);
   const baseDirection: SurvivalDirection =
-    currentWave === 1 || (currentWave === 3 && session.correct % 2 === 0)
-      ? "MEANING"
-      : "WORD";
+    session.challengeMode && past.length === 1
+      ? "WORD"
+      : currentWave === 1 || (currentWave === 3 && session.correct % 2 === 0)
+        ? "MEANING"
+        : "WORD";
   const repeated = [...past]
     .reverse()
     .find((attempt) => attempt.wordId === target);
@@ -126,12 +142,44 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
     repeated?.direction ??
     pending.find((item) => item.wordId === target)?.direction;
   const direction = lastDirection ? opposite(lastDirection) : baseDirection;
-  return makeSurvivalQuestion(
+  const question = makeSurvivalQuestion(
     `q${session.attempts.length + 1}`,
     wordFor(session, target),
     direction,
     session.bank,
     session.id,
+  );
+  const kind = challengeOrder[past.length % challengeOrder.length];
+  if (!session.challengeMode || !kind || review || lastDirection)
+    return question;
+  if (kind === "LISTEN" && session.challengeMode !== "MIXED_WITH_AUDIO")
+    return question;
+  if (fresh === target) {
+    const eligible = new Set(session.eligible);
+    for (const word of session.bank) {
+      if (
+        seen.has(word.id) ||
+        !eligible.has(word.id) ||
+        !supportsChallenge(word, kind)
+      )
+        continue;
+      const candidate =
+        word.id === target
+          ? question
+          : makeSurvivalQuestion(
+              question.id,
+              word,
+              direction,
+              session.bank,
+              session.id,
+            );
+      const challenge = survivalChallenge(candidate, word, kind, session.bank);
+      if (challenge) return challenge;
+    }
+  }
+  return (
+    survivalChallenge(question, wordFor(session, target), kind, session.bank) ??
+    question
   );
 }
 
@@ -183,6 +231,9 @@ export function followSurvival(
     stage: (previous.stage ?? 1) + Number(!review),
     seenBefore,
     pendingReview: pending,
+    ...(previous.challengeMode
+      ? { challengeMode: previous.challengeMode }
+      : {}),
     ...(reviewOf ? { reviewOf } : {}),
   });
 }
@@ -190,14 +241,27 @@ export function followSurvival(
 export function answerSurvivalQuestion(
   session: SurvivalSession,
   questionId: string,
-  choice: number,
+  choice: number | string,
 ) {
   const question = session.question;
   if (session.status !== "ACTIVE" || !question || question.id !== questionId)
     fail("CONFLICT");
-  if (!question.options[choice]) fail("VALIDATION_FAILED");
-  const correctIndex = question.options.indexOf(question.wordId);
-  const correct = correctIndex === choice;
+  const solution = wordFor(session, question.solution ?? question.wordId);
+  const choiceIndex = question.options.indexOf(solution.id);
+  if (question.challenge === "SPELLING") {
+    if (
+      typeof choice !== "string" ||
+      [...choice.toLowerCase()].sort().join("") !==
+        [...(question.letters ?? [])].sort().join("")
+    )
+      fail("VALIDATION_FAILED");
+  } else if (typeof choice !== "number" || !question.options[choice]) {
+    fail("VALIDATION_FAILED");
+  }
+  const correct =
+    typeof choice === "number"
+      ? choiceIndex === choice
+      : choice.toLowerCase() === solution.spelling.toLowerCase();
   const score = session.correct + Number(correct);
   const reviewing = session.reviewOf != null;
   const healed =
@@ -209,13 +273,17 @@ export function answerSurvivalQuestion(
     ? session.health
     : session.health - Number(!correct) + Number(healed);
   const streak = correct ? session.streak + 1 : 0;
+  const direction = question.challenge ? "WORD" : question.direction;
+  const bossCombo = Math.min(score - 8, streak);
+  const bossBonus =
+    session.challengeMode && !reviewing && correct && bossCombo === 3 ? 75 : 0;
   const pending = [...pendingReview(session)];
   const answered = pending.find((item) => item.wordId === question.wordId);
   if (correct && reviewing && answered) {
     pending.splice(pending.indexOf(answered), 1);
   } else if (!correct) {
     if (answered) pending.splice(pending.indexOf(answered), 1);
-    pending.push({ wordId: question.wordId, direction: question.direction });
+    pending.push({ wordId: question.wordId, direction });
   }
   const next: SurvivalSession = {
     ...session,
@@ -224,11 +292,14 @@ export function answerSurvivalQuestion(
     correct: score,
     streak,
     bestStreak: Math.max(session.bestStreak, streak),
-    xp: session.xp + (correct ? 100 + (streak % 3 === 0 ? 50 : 0) : 0),
+    xp:
+      session.xp +
+      (correct ? 100 + (streak % 3 === 0 ? 50 : 0) : 0) +
+      bossBonus,
     pendingReview: pending,
     attempts: [
       ...session.attempts,
-      { wordId: question.wordId, direction: question.direction, correct },
+      { wordId: question.wordId, direction, correct },
     ],
     status: reviewing
       ? session.attempts.length + 1 === session.reviewOf?.length
@@ -246,11 +317,12 @@ export function answerSurvivalQuestion(
     session: next,
     feedback: {
       correct,
-      correctIndex,
+      correctIndex: question.challenge === "SPELLING" ? -1 : choiceIndex,
       healed,
+      ...(bossBonus ? { bossBonus } : {}),
       answer: survivalLabel(
-        wordFor(session, question.wordId),
-        question.direction,
+        solution,
+        question.challenge ? "WORD" : question.direction,
       ),
     },
   };
@@ -280,6 +352,10 @@ export function survivalView(session: SurvivalSession) {
     streak: session.streak,
     correct: session.correct,
     bestStreak: session.bestStreak,
+    bossCombo:
+      session.challengeMode && !session.reviewOf
+        ? Math.max(0, Math.min(session.correct - 8, session.streak))
+        : null,
     incorrect: session.attempts.length - session.correct,
     practiced: new Set(session.attempts.map((attempt) => attempt.wordId)).size,
     seenCount: seen.size,
@@ -292,13 +368,34 @@ export function survivalView(session: SurvivalSession) {
       target && {
         id: question.id,
         direction: question.direction,
-        prompt: survivalLabel(
-          target,
-          question.direction === "MEANING" ? "WORD" : "MEANING",
-        ),
-        options: question.options.map((id) =>
-          survivalLabel(wordFor(session, id), question.direction),
-        ),
+        ...(question.challenge ? { challenge: question.challenge } : {}),
+        ...(question.letters ? { letters: question.letters } : {}),
+        ...(question.challenge === "LISTEN"
+          ? { audioText: target.spelling }
+          : {}),
+        ...(question.challenge === "BLANK" ? { clue: target.meaning } : {}),
+        prompt:
+          question.challenge === "BLANK"
+            ? target.blank
+            : question.challenge === "SYNONYM"
+              ? target.spelling
+              : question.challenge === "LISTEN"
+                ? ""
+                : question.challenge === "SPELLING"
+                  ? target.meaning
+                  : survivalLabel(
+                      target,
+                      question.direction === "MEANING" ? "WORD" : "MEANING",
+                    ),
+        options:
+          question.challenge === "SPELLING"
+            ? []
+            : question.options.map((id) =>
+                survivalLabel(
+                  wordFor(session, id),
+                  question.challenge ? "WORD" : question.direction,
+                ),
+              ),
       },
   };
 }

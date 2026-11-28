@@ -31,6 +31,63 @@ function game() {
 }
 
 describe("Vocabulary Survival", () => {
+  it("mixes six question types, grades spelling permutations, and awards a Boss streak", () => {
+    const terms = ["journey", "station", "passport", "brave", "ticket", "suitcase", "travel case"];
+    const words = sourceRows.map((row, index) => ({
+      ...row,
+      word: {
+        ...row.word,
+        spelling: terms[index] ?? row.word.spelling,
+        meanings: [{ text: `nghĩa ${index}`, ...(index === 2 ? { example: "Keep your passport nearby." } : {}) }],
+      },
+    }));
+    const bank = survivalWords(words, new Map([["word-5", ["word-6"]]]), new Set(["word-4"]));
+    let session = newSurvival(
+      "mixed", { sourceType: "PERSONAL_VOCABULARY" }, bank, eligibleSurvivalWords(bank),
+      { challengeMode: "MIXED_WITH_AUDIO" },
+    );
+    const challenges = [];
+    let bonus = 0;
+    while (session.question) {
+      const question = session.question;
+      const view = survivalView(session).question!;
+      challenges.push(view.challenge ?? view.direction);
+      const target = bank.find((word) => word.id === question.wordId)!;
+      let input: number | string = question.options.indexOf(question.solution ?? question.wordId);
+      switch (view.challenge) {
+        case "BLANK":
+          expect(view.prompt).toBe("Keep your ___ nearby.");
+          expect(view.clue).toBe("nghĩa 2");
+          break;
+        case "LISTEN":
+          expect(view.prompt).toBe("");
+          expect(view.audioText).toBe("ticket");
+          break;
+        case "SPELLING":
+          expect(view.options).toEqual([]);
+          expect(view.letters?.join("")).not.toBe(target.spelling);
+          expect(() => answerSurvivalQuestion(session, question.id, 0)).toThrow("VALIDATION_FAILED");
+          expect(() => answerSurvivalQuestion(session, question.id, "zzzzz")).toThrow("VALIDATION_FAILED");
+          expect(answerSurvivalQuestion(session, question.id, "vebar").feedback.correct).toBe(false);
+          input = target.spelling;
+          break;
+        case "SYNONYM":
+          expect(view.prompt).toBe("suitcase");
+          expect(view.options).toContain("travel case");
+          expect(view.options).not.toContain("suitcase");
+          expect(view).not.toHaveProperty("solution");
+          break;
+      }
+      const answer = answerSurvivalQuestion(session, question.id, input);
+      expect(answer.feedback.correct).toBe(true);
+      bonus += answer.feedback.bossBonus ?? 0;
+      session = answer.session;
+    }
+    expect(challenges.slice(0, 6)).toEqual(["MEANING", "WORD", "BLANK", "SPELLING", "LISTEN", "SYNONYM"]);
+    expect(session.status).toBe("WON");
+    expect(bonus).toBe(75);
+  });
+
   it("counts activity on UTC+7 days without increasing remembered words", () => {
     const before = new Date("2026-11-27T16:59:59.000Z");
     const midnight = new Date("2026-11-27T17:00:00.000Z");

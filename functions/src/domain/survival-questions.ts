@@ -8,14 +8,22 @@ export interface SurvivalWord {
   meaning: string;
   spellings: string[];
   meanings: string[];
+  blank?: string;
+  listen?: boolean;
+  synonyms?: string[];
 }
 
 export type SurvivalDirection = "MEANING" | "WORD";
+export type SurvivalChallenge = "BLANK" | "LISTEN" | "SPELLING" | "SYNONYM";
+export type SurvivalMode = "MIXED" | "MIXED_WITH_AUDIO";
 export interface SurvivalQuestion {
   id: string;
   wordId: string;
   direction: SurvivalDirection;
   options: string[];
+  challenge?: SurvivalChallenge;
+  solution?: string;
+  letters?: string[];
 }
 
 function labels(values: unknown[]): string[] {
@@ -30,14 +38,21 @@ function labels(values: unknown[]): string[] {
   ];
 }
 
-export function survivalWords(source: SourceWord[]): SurvivalWord[] {
+export function survivalWords(
+  source: SourceWord[],
+  synonyms?: Map<string, string[]>,
+  listenable?: Set<string>,
+): SurvivalWord[] {
   return source.flatMap(({ wordId, word, entry }) => {
     const spelling =
       typeof word.spelling === "string" ? word.spelling.trim() : "";
     const senses = Array.isArray(word.meanings) ? word.meanings : [];
     const focus = senses.find((sense) => sense?.id === entry?.focusMeaningId);
-    const meaning = (focus ?? senses[0])?.text;
+    const sense = focus ?? senses[0];
+    const meaning = sense?.text;
     if (!spelling || typeof meaning !== "string" || !meaning.trim()) return [];
+    const blank = gap(sense?.example, spelling);
+    const links = synonyms?.get(wordId);
     return [
       {
         id: wordId,
@@ -48,9 +63,79 @@ export function survivalWords(source: SourceWord[]): SurvivalWord[] {
           ...(Array.isArray(word.otherSpellings) ? word.otherSpellings : []),
         ]),
         meanings: labels(senses.map((sense) => sense?.text)),
+        ...(blank ? { blank } : {}),
+        ...(listenable?.has(wordId) ? { listen: true } : {}),
+        ...(links?.length ? { synonyms: links } : {}),
       },
     ];
   });
+}
+
+function gap(example: unknown, spelling: string) {
+  if (
+    typeof example !== "string" ||
+    example.length > 150 ||
+    !/^[a-z]+(?:[ -][a-z]+)*$/i.test(spelling)
+  )
+    return;
+  const match = new RegExp(`\\b${spelling}\\b`, "gi");
+  if ([...example.matchAll(match)].length === 1)
+    return example.replace(match, "___");
+}
+
+function spellingTiles(word: string) {
+  if (!/^[a-z]{3,12}$/i.test(word)) return null;
+  const text = word.toLowerCase();
+  const sorted = [...text].sort();
+  if (sorted.join("") !== text) return sorted;
+  const rotated = [...sorted.slice(1), sorted[0]];
+  return rotated.join("") !== text ? rotated : null;
+}
+
+export function survivalChallenge(
+  question: SurvivalQuestion,
+  word: SurvivalWord,
+  kind: SurvivalChallenge,
+  bank: SurvivalWord[],
+): SurvivalQuestion | undefined {
+  if (kind === "BLANK" && word.blank) return { ...question, challenge: kind };
+  if (kind === "LISTEN" && word.listen) return { ...question, challenge: kind };
+  if (kind === "SPELLING") {
+    const letters = spellingTiles(word.spelling);
+    if (letters) return { ...question, challenge: kind, letters };
+  }
+  if (kind === "SYNONYM" && word.synonyms?.length) {
+    const synonym = bank.find((candidate) =>
+      word.synonyms?.includes(candidate.id),
+    );
+    if (!synonym) return;
+    const excluded = new Set([word.id, ...(word.synonyms ?? [])]);
+    const candidates = distractors(
+      synonym,
+      bank.filter((candidate) => !excluded.has(candidate.id)),
+    );
+    if (candidates.length !== 3) return;
+    candidates.splice(question.options.indexOf(word.id), 0, synonym.id);
+    return {
+      ...question,
+      challenge: kind,
+      options: candidates,
+      solution: synonym.id,
+    };
+  }
+}
+
+export function supportsChallenge(word: SurvivalWord, kind: SurvivalChallenge) {
+  switch (kind) {
+    case "BLANK":
+      return Boolean(word.blank);
+    case "LISTEN":
+      return word.listen === true;
+    case "SPELLING":
+      return /^[a-z]{3,12}$/i.test(word.spelling);
+    case "SYNONYM":
+      return Boolean(word.synonyms?.length);
+  }
 }
 
 function distractors(word: SurvivalWord, bank: SurvivalWord[]): string[] {

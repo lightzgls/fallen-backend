@@ -29,10 +29,16 @@ import { dayKey } from "../shared/clock.js";
 
 async function readBank(
   reader: SurvivalReader,
-  input: z.output<typeof survivalSourceInput>,
+  input: z.output<typeof survivalSourceInput> & { challengeMode?: string },
 ) {
   const source = await reader.source(input.source);
-  const bank = survivalWords(source.words);
+  const [synonyms, listenable] = await Promise.all([
+    input.challengeMode ? reader.synonyms?.(source.words) : undefined,
+    input.challengeMode === "MIXED_WITH_AUDIO"
+      ? reader.listenable?.(source.words.map((word) => word.wordId))
+      : undefined,
+  ]);
+  const bank = survivalWords(source.words, synonyms, listenable);
   if (Buffer.byteLength(JSON.stringify(bank), "utf8") > 540 * 1024)
     fail("PAYLOAD_LIMIT");
   return {
@@ -70,6 +76,9 @@ export function createSurvivalService(store: SurvivalStore) {
           source,
           bank,
           eligible,
+          input.challengeMode
+            ? { challengeMode: input.challengeMode }
+            : undefined,
         );
         writer.save(session);
         return survivalView(session);
@@ -103,7 +112,7 @@ export function createSurvivalService(store: SurvivalStore) {
         const update = answerSurvivalQuestion(
           await current(writer, input),
           input.questionId,
-          input.choice,
+          input.typedAnswer ?? input.choice!,
         );
         const activityDay = dayKey(now);
         const [day, summary] = await Promise.all([

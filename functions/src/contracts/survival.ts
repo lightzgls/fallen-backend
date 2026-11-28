@@ -9,22 +9,34 @@ import type { LearningContext } from "./learning/store.js";
 export const survivalSourceInput = z.object({ source: sourceSchema }).strict();
 export const startSurvivalInput = survivalSourceInput.extend({
   commandId: objectId,
+  challengeMode: z.enum(["MIXED", "MIXED_WITH_AUDIO"]).optional(),
 });
 export const survivalSessionInput = z.object({ sessionId: objectId }).strict();
 export const survivalWriteInput = survivalSessionInput.extend({
   commandId: objectId,
   expectedVersion: version,
 });
-export const survivalAnswerInput = survivalWriteInput.extend({
-  questionId: objectId,
-  choice: z.number().int().min(0).max(3),
-});
+export const survivalAnswerInput = survivalWriteInput
+  .extend({
+    questionId: objectId,
+    choice: z.number().int().min(0).max(3).optional(),
+    typedAnswer: z
+      .string()
+      .regex(/^[a-zA-Z]{3,12}$/)
+      .optional(),
+  })
+  .refine(
+    (input) =>
+      (input.choice === undefined) !== (input.typedAnswer === undefined),
+  );
 export const survivalContinueInput = survivalWriteInput.extend({
   review: z.boolean(),
 });
 
 export interface SurvivalReader {
   source(source: z.output<typeof sourceSchema>): Promise<SourceRead>;
+  synonyms?(words: SourceRead["words"]): Promise<Map<string, string[]>>;
+  listenable?(wordIds: string[]): Promise<Set<string>>;
   session(id: string): Promise<SurvivalSession | undefined>;
 }
 
