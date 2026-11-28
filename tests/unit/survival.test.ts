@@ -51,6 +51,33 @@ function answer(
 }
 
 describe("Vocabulary Survival", () => {
+  it("keeps one heart in relaxed mode while retaining each incorrect answer for practice", () => {
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      relaxed: true,
+      combat: { energy: 0, cooldown: 0 },
+    };
+    for (let turn = 0; turn < 5; turn++) {
+      const outcome = answer(session, false);
+      if (turn >= 2)
+        expect(outcome.feedback).toMatchObject({
+          relaxedSave: true,
+          healthLost: 0,
+        });
+      session = outcome.session;
+    }
+    expect(session).toMatchObject({
+      status: "ACTIVE",
+      health: 1,
+      correct: 0,
+      xp: 0,
+    });
+    expect(session.attempts).toHaveLength(5);
+    expect(new Set(session.pendingReview?.map((item) => item.wordId))).toEqual(
+      new Set(session.attempts.map((item) => item.wordId)),
+    );
+  });
+
   it("retries the defeated wave with fresh combat stats and opens the next stage after winning", async () => {
     const actor = { uid: "learner", contentAdmin: false, authTime: 0 };
     const now = new Date("2026-11-27T17:00:00.000Z");

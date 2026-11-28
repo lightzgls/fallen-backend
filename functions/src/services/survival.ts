@@ -146,6 +146,7 @@ export function createSurvivalService(store: SurvivalStore) {
               : {}),
             ...(input.skill ? { skill: input.skill } : {}),
             ...(input.tactical ? { combat: { energy: 0, cooldown: 0 } } : {}),
+            ...(input.relaxed ? { relaxed: true } : {}),
             ...(unlocked !== undefined
               ? { stage: input.stage, campaign: { unlocked, missedHearts: 0 } }
               : {}),

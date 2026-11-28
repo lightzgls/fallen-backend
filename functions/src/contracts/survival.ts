@@ -23,6 +23,7 @@ export const startSurvivalInput = survivalSourceInput.extend({
   skill: z.enum(survivalSkills).optional(),
   tactical: z.boolean().optional(),
   stage: z.number().int().positive().optional(),
+  relaxed: z.boolean().optional(),
 });
 export const survivalSessionInput = z.object({ sessionId: objectId }).strict();
 export const survivalWriteInput = survivalSessionInput.extend({

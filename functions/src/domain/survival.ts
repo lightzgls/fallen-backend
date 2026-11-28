@@ -57,6 +57,7 @@ interface SurvivalProgress {
     goalMet?: boolean;
   };
   attackUnits?: number;
+  relaxed?: boolean;
 }
 
 const challengeOrder: (SurvivalChallenge | null)[] = [
@@ -313,6 +314,7 @@ export function followSurvival(
       : {}),
     ...(skill ? { skill } : {}),
     ...(previous.combat ? { combat: { energy: 0, cooldown: 0 } } : {}),
+    ...(previous.relaxed ? { relaxed: true } : {}),
     ...(reviewOf ? { reviewOf } : {}),
     ...(campaign
       ? {
@@ -376,7 +378,9 @@ function playTurn(
     previousUnits < bossStart &&
     units === bossStart &&
     session.health < survivalHearts;
-  const healthLost = Number(counter && !guarded);
+  const relaxedSave =
+    counter && !guarded && session.relaxed === true && session.health === 1;
+  const healthLost = Number(counter && !guarded && !relaxedSave);
   const healthAfterHit = session.health - healthLost + Number(healed);
   const canMend = correct && healthAfterHit < survivalHearts;
   const passiveMend = canMend && !active && passive === "MEND" && streak >= 3;
@@ -407,6 +411,7 @@ function playTurn(
     guarded,
     healthLost,
     energyLost,
+    relaxedSave,
   };
 }
 
@@ -523,6 +528,7 @@ export function answerSurvivalQuestion(
       healed: turn.healed,
       damage: reviewing ? 0 : turn.damageUnits * damagePerUnit,
       ...(turn.triggered ? { skillTriggered: turn.triggered } : {}),
+      ...(turn.relaxedSave ? { relaxedSave: true } : {}),
       ...(turn.intent
         ? {
             intent: turn.intent,

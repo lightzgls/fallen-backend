@@ -21,7 +21,7 @@ export function monsterIntent(
   attempts: number,
 ): SurvivalIntent {
   if (round === 3) return remainingUnits <= 2 ? "FRENZY" : "BREATH";
-  if (round === 2) return attempts % 3 === 0 ? "WARD" : "LEAF";
+  if (round === 2) return (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
   return "CHARGE";
 }
 
