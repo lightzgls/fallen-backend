@@ -1,0 +1,61 @@
+[
+  {
+    "id": "travel-food-a2",
+    "topicId": "travel",
+    "cefr": "A2",
+    "focus": "Ăn ngoài và gọi món khi đi chơi xa",
+    "relevance": { "menu-restaurant": 2, "bill-restaurant": 2, "hotel-accommodation": 1 }
+  },
+  {
+    "id": "travel-outdoors-a2",
+    "topicId": "travel",
+    "cefr": "A2",
+    "focus": "Khám phá thiên nhiên và ngủ qua đêm ngoài trời",
+    "relevance": { "tent-shelter": 2, "map-navigation": 2, "backpack-bag": 1, "weather-conditions": 1 }
+  },
+  {
+    "id": "travel-airport-b1",
+    "topicId": "travel",
+    "cefr": "B1",
+    "focus": "Ra sân bay và chuẩn bị lên máy bay",
+    "relevance": { "board-transport": 2, "airport-travel": 2, "passport-document": 2, "luggage-travel": 1, "ticket-travel": 1, "delay-travel": 1 }
+  },
+  {
+    "id": "camping-board-a2",
+    "topicId": "camping",
+    "cefr": "A2",
+    "focus": "Đặt một tấm gỗ qua đường lầy trong rừng",
+    "relevance": { "board-wood": 2, "walk-on-foot": 1 }
+  },
+  {
+    "id": "camping-night-b1",
+    "topicId": "camping",
+    "cefr": "B1",
+    "focus": "Giữ ấm và tìm đường trong bóng tối ở khu cắm trại",
+    "relevance": { "campfire-outdoors": 2, "flashlight-light": 2, "sleeping-bag-bed": 2, "tent-shelter": 1, "shelter-protection": 1 }
+  },
+  {
+    "id": "coffee-unlocks-food-a1",
+    "topicId": "food",
+    "cefr": "A1",
+    "focus": "Đồ uống đơn giản cho bữa sáng",
+    "learnedMeaningIds": ["coffee-drink"],
+    "relevance": { "tea-drink": 2, "milk-drink": 2, "juice-drink": 2, "breakfast-meal": 1 }
+  },
+  {
+    "id": "coffee-unlocks-daily-a1",
+    "topicId": "daily",
+    "cefr": "A1",
+    "focus": "Những việc thường làm lúc bắt đầu ngày mới",
+    "learnedMeaningIds": ["coffee-drink"],
+    "relevance": { "wake-up-sleep": 2, "breakfast-meal": 2, "brush-clean-teeth": 2, "shower-washing": 1 }
+  },
+  {
+    "id": "camping-a1-exhausted",
+    "topicId": "camping",
+    "cefr": "A1",
+    "focus": "Đi cắm trại lần đầu",
+    "learnedMeaningIds": ["wake-up-sleep", "map-navigation", "bottle-container", "walk-on-foot", "weather-conditions"],
+    "relevance": {}
+  }
+]
