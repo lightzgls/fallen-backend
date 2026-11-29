@@ -52,4 +52,28 @@ Chỉ định `--method keyword` để thử tìm từ khóa bằng Python chu�
 
 Trong kết quả E5, `board` nghĩa *tấm ván* đứng đầu ở ca Cắm trại, còn nghĩa *lên phương tiện* nằm trong ba kết quả đầu ở ca Du lịch B1. Hai ca sau khi học `coffee` cho danh sách riêng của từng bộ, ví dụ `juice` ở Ăn uống và `brush` nghĩa *đánh răng* ở Sinh hoạt hằng ngày. Thứ hạng ở ca Du lịch ngoài trời còn có ứng viên kém sát sở thích trong nhóm đầu.
 
-Kết quả dùng 50 nghĩa và 4 chủ đề, với nhãn thử nghiệm tự soạn. Cần mở rộng kho và kiểm tra khoảng 30 chủ đề để đánh giá trước khi dùng kết quả cho API gợi ý.
+Kết quả dùng 50 nghĩa và 4 chủ đề, với nhãn thử nghiệm tự soạn. Phép đo EnglishCue bên dưới kiểm tra khả năng tìm nghĩa theo chủ đề trên kho lớn hơn.
+
+### Đánh giá trên 29 chủ đề EnglishCue
+
+Tải [English vocabulary by topic and level của EnglishCue](https://englishcue.app/datasets) ở dạng JSON. Nguồn công bố [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bản đánh giá dùng định nghĩa và ví dụ tiếng Anh từ EnglishCue, lọc A1–B1 và bổ sung bản dịch tiếng Việt cho tên các chủ đề. Tệp nguồn dùng cho lần chạy có SHA-256 `e16a70bdf0b4d06387bab2fe2efde692dc27dcde69f724a32988039f43950003`.
+
+```sh
+curl -L --fail https://englishcue.app/datasets/english-vocabulary-by-topic.json -o englishcue-source.json
+python -B tools/personalization/compare_englishcue.py --source englishcue-source.json --output englishcue-report.json
+```
+
+Có thể thêm `--model-path <thư-mục>` để dùng trọng số E5 local. Báo cáo JSON lưu điểm và 10 kết quả của từng ca theo ngôn ngữ, chủ đề và mức tối đa.
+
+- Có 1.887 dòng A1–B1 và 1.820 mục sau khi gộp theo từ, từ loại và định nghĩa chuẩn hóa. Khi cùng một mục xuất hiện ở nhiều chủ đề, giữ mức thấp nhất do nguồn ghi trong từng chủ đề.
+- Cả hai cách tìm dùng toàn bộ kho từ ở độ khó cho phép. Nhãn chủ đề EnglishCue dùng để chấm kết quả sau khi xếp hạng. Một nghĩa được tính đúng nếu nguồn gắn nó với chủ đề truy vấn ở mức vừa sức. Truy vấn hai ngôn ngữ giúp phân biệt trường hợp tìm cùng ngôn ngữ với trường hợp tên chủ đề tiếng Việt và kho tiếng Anh.
+- Đo Precision@10 và nDCG@10 trên 29 chủ đề × 3 mức tối đa × 2 ngôn ngữ. Điểm đối chiếu nhãn EnglishCue có thể bỏ sót liên kết chủ đề hợp lệ chưa có trong nguồn. Bộ 50 nghĩa Anh–Việt phía trên kiểm tra thêm ca cá nhân hóa, đa nghĩa và kho hết ứng viên.
+
+| Ngôn ngữ truy vấn | Từ khóa Precision@10 | E5 Precision@10 | Từ khóa nDCG@10 | E5 nDCG@10 |
+|---|---:|---:|---:|---:|
+| Tiếng Việt, 87 ca | 0,0483 | 0,6253 | 0,0530 | 0,6232 |
+| Tiếng Anh, 87 ca | 0,2057 | 0,6506 | 0,2490 | 0,6574 |
+
+Không có kết quả vượt mức CEFR của ca thử. E5 có nDCG@10 cao hơn từ khóa ở 86/87 ca tiếng Việt và 80/87 ca tiếng Anh.
+
+Soát mẫu kết quả tiếng Việt ở A2 cho thấy hai nguyên nhân làm điểm giảm. Ở **Tiền bạc và ngân hàng**, `cash` với nghĩa *money in coins and notes* hợp chủ đề về nội dung nhưng nguồn chỉ gắn nhãn **Mua sắm**; `bank` nghĩa nơi giữ tiền và cho vay được tính đúng. Ở **Sinh hoạt hằng ngày**, cả danh từ và động từ `exercise` đứng cao dù hai nghĩa được đặt trong chủ đề **Sức khỏe** và **Thể thao** và chiếm chỗ của các thói quen thường ngày khác. Nhóm sẽ dùng nhãn chủ đề và độ khó để chọn ứng viên cho các bộ cố định, rồi dùng E5 để xếp thứ tự các nghĩa trong nhóm ứng viên theo hồ sơ người học.
