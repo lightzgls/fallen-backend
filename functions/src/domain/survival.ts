@@ -15,7 +15,10 @@ import { requireRecord } from "./study-consistency.js";
 import { fail } from "../shared/errors.js";
 import {
   bossPhase,
+  canUseCombatCommand,
   combatBalance,
+  commandCost,
+  currentCombatRules,
   damagePerUnit,
   guardCost,
   maxSurvivalEnergy,
@@ -24,6 +27,7 @@ import {
   questionBudget,
   resolveCombat,
   skillCost,
+  survivalCommands,
   survivalEncounter,
   survivalHearts,
   validateCombatCommand,
@@ -398,6 +402,7 @@ function playTurn(
 ) {
   const previousUnits = attackUnits(session);
   const rules = session.combat?.rulesVersion;
+  const counterplay = rules === currentCombatRules;
   const { round: enemy, remaining: enemyUnits } = survivalEncounter(
     previousUnits,
     rules,
@@ -425,10 +430,22 @@ function playTurn(
     enemyUnits >= 2 &&
     !move?.absorbsBonus;
   const fire = correct && (active === "FIRE" || passiveFire);
-  const enemyShield = fire && move?.absorbsBonus === true && enemyUnits >= 2;
-  const damageUnits = correct
-    ? Math.min(enemyUnits, fire && !enemyShield ? 2 : 1)
-    : 0;
+  const ward = move?.absorbsBonus === true;
+  const shieldBroken = counterplay && correct && ward && active === "FIRE";
+  const enemyShield =
+    correct && ward && (counterplay ? !shieldBroken : fire && enemyUnits >= 2);
+  const cautious =
+    counterplay &&
+    action === "GUARD" &&
+    intent !== "CHARGE" &&
+    intent !== "FRENZY";
+  const strength =
+    fire && !enemyShield
+      ? 2
+      : counterplay && (enemyShield || cautious)
+        ? 0.5
+        : 1;
+  const damageUnits = correct ? Math.min(enemyUnits, strength) : 0;
   const units = previousUnits + damageUnits;
   const healed =
     !session.reviewOf &&
@@ -448,13 +465,30 @@ function playTurn(
     : fire || mended || (guarded && active === "GUARD")
       ? active
       : undefined;
-  const energyAvailable =
-    (previousCombat?.energy ?? 0) - (active ? skillCost : 0);
+  const energyAvailable = (previousCombat?.energy ?? 0) - commandCost(action);
   const energyLost =
     healthLost > 0 ? Math.min(move?.energyLoss ?? 0, energyAvailable) : 0;
+  const prepareShield = counterplay ? active === "GUARD" : action === "GUARD";
   const combat =
     previousCombat &&
-    resolveCombat(previousCombat, action, correct, streak, energyLost);
+    resolveCombat(
+      previousCombat,
+      action,
+      correct,
+      streak,
+      energyLost,
+      prepareShield,
+    );
+  if (combat && counterplay) {
+    const next = survivalEncounter(units, rules);
+    const changedPhase =
+      enemy === 3 &&
+      bossPhase(enemyUnits, rules) !== bossPhase(next.remaining, rules);
+    combat.moveIndex =
+      next.round !== enemy || changedPhase
+        ? 0
+        : (previousCombat?.moveIndex ?? 0) + 1;
+  }
   return {
     enemy,
     units,
@@ -470,7 +504,36 @@ function playTurn(
     energyLost,
     relaxedSave,
     enemyShield,
+    shieldBroken,
   };
+}
+
+function commandForecasts(session: SurvivalSession, combat: SurvivalCombat) {
+  const hasSkill = !!session.skill && session.skill !== "BASIC";
+  return survivalCommands
+    .filter((action) => canUseCombatCommand(combat, action, hasSkill))
+    .map((action) => {
+      const cost = commandCost(action);
+      const hit = playTurn(session, true, session.streak + 1, action);
+      const miss = playTurn(session, false, 0, action);
+      return {
+        action,
+        cost,
+        hit: {
+          damage: hit.damageUnits * damagePerUnit,
+          energyGained: (hit.combat?.energy ?? 0) - combat.energy + cost,
+          healthGained: hit.health - session.health,
+          shieldRaised: (hit.combat?.shieldTurns ?? 0) > 0,
+          shieldBroken: hit.shieldBroken,
+        },
+        miss: {
+          blocked: miss.guarded,
+          healthLost: miss.healthLost,
+          energyLost: miss.energyLost,
+          relaxedSave: miss.relaxedSave,
+        },
+      };
+    });
 }
 
 export function answerSurvivalQuestion(
@@ -614,8 +677,19 @@ export function answerSurvivalQuestion(
       ...(turn.relaxedSave ? { relaxedSave: true } : {}),
       ...(bossEnraged ? { bossEnraged: true } : {}),
       ...(turn.enemyShield ? { enemyShield: true } : {}),
+      ...(turn.shieldBroken ? { shieldBroken: true } : {}),
       ...(turn.combat?.shieldTurns
-        ? { shieldRaised: true, comboShield: action !== "GUARD" }
+        ? {
+            shieldRaised: true,
+            comboShield:
+              action !== "GUARD" &&
+              turn.triggered !== "GUARD" &&
+              !(
+                rules === currentCombatRules &&
+                action === "SKILL" &&
+                session.skill === "GUARD"
+              ),
+          }
         : {}),
       ...(turn.intent
         ? {
@@ -734,6 +808,9 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
             guardCost,
             skillCost,
             maxEnergy: maxSurvivalEnergy,
+            ...(!completed && session.combat.rulesVersion === currentCombatRules
+              ? { forecasts: commandForecasts(session, session.combat) }
+              : {}),
             ...(completed
               ? {
                   intent: move.intent,

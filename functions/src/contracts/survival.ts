@@ -9,6 +9,7 @@ import type { Actor } from "./callable.js";
 import type { SourceRead } from "../domain/dictionary/source.js";
 import { survivalSkills, type SurvivalSession } from "../domain/survival.js";
 import {
+  balancedCombatRules,
   currentCombatRules,
   dragonCombatRules,
   survivalCommands,
@@ -31,6 +32,7 @@ export const startSurvivalInput = survivalSourceInput.extend({
     .union([
       z.literal(tacticalCombatRules),
       z.literal(dragonCombatRules),
+      z.literal(balancedCombatRules),
       z.literal(currentCombatRules),
     ])
     .optional(),

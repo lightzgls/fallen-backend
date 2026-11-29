@@ -10,13 +10,18 @@ export const skillCost = 3;
 export const skillCooldown = 2;
 export const tacticalCombatRules = 2;
 export const dragonCombatRules = 3;
-export const currentCombatRules = 4;
+export const balancedCombatRules = 4;
+export const currentCombatRules = 5;
 export type SurvivalCombatRules =
   | typeof tacticalCombatRules
   | typeof dragonCombatRules
+  | typeof balancedCombatRules
   | typeof currentCombatRules;
 const shieldCombo = 5;
 const normalBossMoves = ["BREATH", "LEAF", "WARD"] as const;
+const enragedBossMoves = ["FRENZY", "LEAF", "BREATH"] as const;
+const mossMoves = ["CHARGE", "CHARGE", "LEAF"] as const;
+const eliteMoves = ["WARD", "LEAF", "CHARGE"] as const;
 
 export const survivalHearts = 3;
 export const damagePerUnit = 20;
@@ -27,7 +32,7 @@ const spareQuestions = 6;
 
 export function combatBalance(version?: SurvivalCombatRules) {
   const [first, second, boss] =
-    version === currentCombatRules ? balancedWaves : legacyWaves;
+    (version ?? 0) >= balancedCombatRules ? balancedWaves : legacyWaves;
   const bossStart = first + second;
   return { first, second, boss, bossStart, total: bossStart + boss };
 }
@@ -36,7 +41,7 @@ export function questionBudget(
   startingUnits: number,
   version?: SurvivalCombatRules,
 ) {
-  return version === currentCombatRules
+  return (version ?? 0) >= balancedCombatRules
     ? combatBalance(version).total - startingUnits + spareQuestions
     : undefined;
 }
@@ -76,6 +81,7 @@ export interface SurvivalCombat {
   skillUses?: number;
   rulesVersion?: SurvivalCombatRules;
   shieldTurns?: number;
+  moveIndex?: number;
 }
 
 export function monsterMove(
@@ -86,15 +92,27 @@ export function monsterMove(
 ) {
   const tactical = combat.rulesVersion !== undefined;
   let intent: SurvivalIntent = "CHARGE";
-  if (round === 3) {
+  const counterplay = combat.rulesVersion === currentCombatRules;
+  if (counterplay) {
+    const moves =
+      round === 1
+        ? mossMoves
+        : round === 2
+          ? eliteMoves
+          : bossPhase(remainingUnits, combat.rulesVersion) === "ENRAGED"
+            ? enragedBossMoves
+            : normalBossMoves;
+    intent = moves[(combat.moveIndex ?? 0) % moves.length];
+    if (intent === "WARD" && remainingUnits <= 0.5) intent = "LEAF";
+    if (intent === "FRENZY" && combat.energy === 0) intent = "BREATH";
+  } else if (round === 3) {
     intent =
       bossPhase(remainingUnits, combat.rulesVersion) === "ENRAGED"
         ? "FRENZY"
         : (combat.rulesVersion ?? 0) >= dragonCombatRules
           ? normalBossMoves[(attempts + 1) % normalBossMoves.length]
           : "BREATH";
-  } else if (round === 2)
-    intent = (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
+  } else if (round === 2) intent = eliteMoves[attempts % 3];
   else if (tactical && attempts % 4 === 3) intent = "WARD";
   return {
     intent,
@@ -102,9 +120,28 @@ export function monsterMove(
     energyLoss:
       intent === "FRENZY"
         ? 2
-        : Number(tactical && round === 2 && intent === "CHARGE"),
+        : Number(
+            !counterplay && tactical && round === 2 && intent === "CHARGE",
+          ),
     absorbsBonus: tactical && intent === "WARD",
   };
+}
+
+export function commandCost(command: SurvivalCommand) {
+  return command === "SKILL" ? skillCost : command === "GUARD" ? guardCost : 0;
+}
+
+export function canUseCombatCommand(
+  combat: SurvivalCombat | undefined,
+  command: SurvivalCommand,
+  canUseSkill: boolean,
+) {
+  if (command === "ATTACK") return true;
+  return (
+    !!combat &&
+    combat.energy >= commandCost(command) &&
+    (command === "GUARD" || (canUseSkill && combat.cooldown === 0))
+  );
 }
 
 export function validateCombatCommand(
@@ -112,17 +149,8 @@ export function validateCombatCommand(
   command: SurvivalCommand,
   canUseSkill: boolean,
 ) {
-  if (command === "ATTACK") return;
-  if (!combat) fail("VALIDATION_FAILED");
-  if (command === "GUARD" && combat.energy >= guardCost) return;
-  if (
-    command === "SKILL" &&
-    canUseSkill &&
-    combat.energy >= skillCost &&
-    combat.cooldown === 0
-  )
-    return;
-  fail("VALIDATION_FAILED");
+  if (!canUseCombatCommand(combat, command, canUseSkill))
+    fail("VALIDATION_FAILED");
 }
 
 export function resolveCombat(
@@ -131,13 +159,12 @@ export function resolveCombat(
   correct: boolean,
   streak: number,
   energyLost: number,
+  prepareShield: boolean,
 ): SurvivalCombat {
-  const spent =
-    command === "SKILL" ? skillCost : command === "GUARD" ? guardCost : 0;
+  const spent = commandCost(command);
   const charge =
     correct && command === "ATTACK" ? 1 + Number(streak % 3 === 0) : 0;
-  const renewShield =
-    correct && (command === "GUARD" || streak === shieldCombo);
+  const renewShield = correct && (prepareShield || streak === shieldCombo);
   return {
     energy: Math.max(
       0,

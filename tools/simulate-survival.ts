@@ -7,8 +7,10 @@ import {
   type SurvivalSkill,
 } from "../functions/src/domain/survival.js";
 import {
+  balancedCombatRules,
   currentCombatRules,
   minimumSurvivalWords,
+  type SurvivalCombatRules,
   type SurvivalCommand,
 } from "../functions/src/domain/survival-combat.js";
 import {
@@ -44,6 +46,7 @@ export function sampleBattle(
   seed: number,
   relaxed = false,
   skill: SurvivalSkill = "BASIC",
+  rulesVersion: SurvivalCombatRules = balancedCombatRules,
 ) {
   if (eligible.length !== minimumSurvivalWords)
     throw new Error("Unexpected simulation bank size");
@@ -54,7 +57,7 @@ export function sampleBattle(
     eligible,
     {
       skill,
-      combat: { energy: 0, cooldown: 0, rulesVersion: currentCombatRules },
+      combat: { energy: 0, cooldown: 0, rulesVersion },
       relaxed,
     },
   );
@@ -98,15 +101,16 @@ function chooseAction(
   }
   if (
     canFire &&
-    view.enemyHealth >= view.baseDamage * 2 &&
-    !combat.absorbsBonus
+    (combat.absorbsBonus || view.enemyHealth >= view.baseDamage * 2)
   )
     return "SKILL";
   if (
     combat.energy >= combat.guardCost &&
     !combat.shieldTurns &&
     combat.heartLoss > 0 &&
-    (game.health === 1 || combat.energyLoss > 0)
+    (game.health === 1 ||
+      combat.energyLoss > 0 ||
+      (combat.intent === "CHARGE" && combat.energy >= 2))
   )
     return "GUARD";
   return "ATTACK";
@@ -132,6 +136,7 @@ export function simulateSurvival(
       seed,
       relaxed,
       strategy === "basic" ? "BASIC" : "FIRE",
+      currentCombatRules,
     );
     while (
       game.status === "ACTIVE" &&
