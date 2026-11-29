@@ -393,9 +393,17 @@ describe("Vocabulary Survival", () => {
     const frenzy = answer(session, false);
     expect(frenzy.feedback).toMatchObject({ intent: "FRENZY", healthLost: 1 });
     expect(frenzy.session.combat?.energy).toBe(charged - 2);
-    expect(answer(session, false, "GUARD").session.combat?.energy).toBe(
-      charged - 1,
-    );
+    const guarded = answer(session, false, "GUARD");
+    expect(guarded.feedback).toMatchObject({
+      intent: "FRENZY",
+      blocked: true,
+      healthLost: 0,
+      energyLost: 0,
+    });
+    expect(guarded.session.health).toBe(session.health);
+    expect(guarded.session.combat?.energy).toBe(charged - 1);
+    const noEnergy = { ...session, combat: { ...session.combat!, energy: 0 } };
+    expect(() => answer(noEnergy, false, "GUARD")).toThrow("VALIDATION_FAILED");
   });
 
   it("keeps tactical combat available after a review without giving the review combat effects", () => {
