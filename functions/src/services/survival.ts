@@ -15,9 +15,9 @@ import {
   eligibleSurvivalWords,
   survivalWords,
 } from "../domain/survival-questions.js";
+import { minimumSurvivalWords } from "../domain/survival-combat.js";
 import {
   answerSurvivalQuestion,
-  correctToWin,
   followSurvival,
   journeyStages,
   newSurvival,
@@ -98,7 +98,7 @@ export function createSurvivalService(store: SurvivalStore) {
         ]);
         return {
           count: eligible.length,
-          required: correctToWin,
+          required: minimumSurvivalWords,
           ...(leaves !== undefined ? { leaves } : {}),
           ...(input.includeJourney
             ? {

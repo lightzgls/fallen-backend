@@ -15,21 +15,22 @@ import { requireRecord } from "./study-consistency.js";
 import { fail } from "../shared/errors.js";
 import {
   bossPhase,
+  combatBalance,
+  damagePerUnit,
   guardCost,
   maxSurvivalEnergy,
+  minimumSurvivalWords,
   monsterMove,
+  questionBudget,
   resolveCombat,
   skillCost,
+  survivalEncounter,
+  survivalHearts,
   validateCombatCommand,
   type SurvivalCombat,
   type SurvivalCommand,
 } from "./survival-combat.js";
 
-export const correctPerWave = 4;
-export const correctToWin = 12;
-export const survivalHearts = 3;
-const bossStart = correctPerWave * 2;
-const damagePerUnit = 20;
 export const survivalSkills = ["BASIC", "FIRE", "GUARD", "MEND"] as const;
 export type SurvivalSkill = (typeof survivalSkills)[number];
 
@@ -62,6 +63,7 @@ interface SurvivalProgress {
     goalMet?: boolean;
   };
   attackUnits?: number;
+  questionLimit?: number;
   relaxed?: boolean;
 }
 
@@ -94,14 +96,11 @@ export interface SurvivalSession extends SurvivalProgress {
   skillUsed?: boolean;
   leafUsed?: boolean;
   earnedLeaves?: number;
-}
-
-function wave(correct: number) {
-  return Math.min(3, Math.floor(correct / correctPerWave) + 1);
+  endReason?: "QUESTION_LIMIT";
 }
 
 export function journeyStages(wordCount: number) {
-  return Math.max(3, Math.ceil(wordCount / correctToWin));
+  return Math.max(3, Math.ceil(wordCount / minimumSurvivalWords));
 }
 
 function sideGoal(session: SurvivalSession) {
@@ -119,7 +118,13 @@ function attackUnits(session: SurvivalSession) {
 function bossStreak(session: SurvivalSession) {
   return (
     session.bossStreak ??
-    Math.max(0, Math.min(session.correct - bossStart, session.streak))
+    Math.max(
+      0,
+      Math.min(
+        session.correct - combatBalance(session.combat?.rulesVersion).bossStart,
+        session.streak,
+      ),
+    )
   );
 }
 
@@ -190,7 +195,10 @@ function nextQuestion(session: SurvivalSession): SurvivalQuestion {
     session.eligible.find((id) => !recent.has(id) && !completed.has(id)) ??
     session.eligible.find((id) => !recent.has(id)) ??
     session.eligible[0];
-  const currentWave = wave(attackUnits(session));
+  const currentWave = survivalEncounter(
+    attackUnits(session),
+    session.combat?.rulesVersion,
+  ).round;
   const baseDirection: SurvivalDirection =
     session.challengeMode && past.length === 1
       ? "WORD"
@@ -254,7 +262,13 @@ export function newSurvival(
   eligible: string[],
   progress?: SurvivalProgress,
 ): SurvivalSession {
-  if (eligible.length < correctToWin) fail("INSUFFICIENT_GAME_SOURCE");
+  if (eligible.length < minimumSurvivalWords) fail("INSUFFICIENT_GAME_SOURCE");
+  const limit = progress?.reviewOf
+    ? undefined
+    : questionBudget(
+        progress?.attackUnits ?? 0,
+        progress?.combat?.rulesVersion,
+      );
   const session: SurvivalSession = {
     id,
     source,
@@ -270,6 +284,7 @@ export function newSurvival(
     bestStreak: 0,
     xp: 0,
     ...progress,
+    ...(limit !== undefined ? { questionLimit: limit } : {}),
   };
   return { ...session, question: nextQuestion(session) };
 }
@@ -284,17 +299,18 @@ export function followSurvival(
   if (previous.status === "ACTIVE") fail("CONFLICT");
   const stage = previous.stage ?? 1;
   const campaign = previous.campaign;
+  const rules = previous.combat?.rulesVersion;
   const retryRound =
     campaign?.retryRound ??
     (previous.status === "LOST" || previous.status === "STOPPED"
-      ? wave(attackUnits(previous))
+      ? survivalEncounter(attackUnits(previous), rules).round
       : undefined);
   if (replay && (!campaign || (replay === "WAVE" && retryRound === undefined)))
     fail("VALIDATION_FAILED");
   const seenBefore = [...seenWords(previous)];
   const pending = pendingReview(previous);
   const reviewOf = review
-    ? pending.slice(0, correctToWin).map((item) => item.wordId)
+    ? pending.slice(0, minimumSurvivalWords).map((item) => item.wordId)
     : undefined;
   if (review && !reviewOf?.length) fail("SOURCE_EXHAUSTED");
   if (!review && !replay) {
@@ -310,6 +326,7 @@ export function followSurvival(
     )
       fail("SOURCE_EXHAUSTED");
   }
+  const balance = combatBalance(rules);
   return newSurvival(id, previous.source, previous.bank, previous.eligible, {
     stage: stage + Number(!review && !replay),
     seenBefore: replay === "STAGE" ? (previous.seenBefore ?? []) : seenBefore,
@@ -341,7 +358,14 @@ export function followSurvival(
         }
       : {}),
     ...(replay === "WAVE" && retryRound !== undefined
-      ? { attackUnits: (retryRound - 1) * correctPerWave }
+      ? {
+          attackUnits:
+            retryRound === 3
+              ? balance.bossStart
+              : retryRound === 2
+                ? balance.first
+                : 0,
+        }
       : {}),
   });
 }
@@ -370,8 +394,12 @@ function playTurn(
   action: SurvivalCommand,
 ) {
   const previousUnits = attackUnits(session);
-  const enemy = wave(previousUnits);
-  const enemyUnits = enemy * correctPerWave - previousUnits;
+  const rules = session.combat?.rulesVersion;
+  const { round: enemy, remaining: enemyUnits } = survivalEncounter(
+    previousUnits,
+    rules,
+  );
+  const { bossStart } = combatBalance(rules);
   const previousCombat = session.reviewOf ? undefined : session.combat;
   const move = previousCombat
     ? monsterMove(enemy, enemyUnits, session.attempts.length, previousCombat)
@@ -488,13 +516,22 @@ export function answerSurvivalQuestion(
       ? 75
       : 0;
   const bossMastered = session.bossMastered === true || bossCombo === 3;
-  const won = !reviewing && turn.units === correctToWin;
+  const rules = session.combat?.rulesVersion;
+  const { total } = combatBalance(rules);
+  const won = !reviewing && turn.units === total;
+  const exhausted =
+    !reviewing &&
+    !won &&
+    turn.health > 0 &&
+    session.questionLimit !== undefined &&
+    session.attempts.length + 1 >= session.questionLimit;
   const bossEnraged =
     !reviewing &&
     turn.enemy === 3 &&
     !won &&
-    bossPhase(correctToWin - attackUnits(session)) === "NORMAL" &&
-    bossPhase(correctToWin - turn.units) === "ENRAGED";
+    !exhausted &&
+    bossPhase(total - attackUnits(session), rules) === "NORMAL" &&
+    bossPhase(total - turn.units, rules) === "ENRAGED";
   const missedHearts = (session.campaign?.missedHearts ?? 0) + turn.healthLost;
   const goalMet =
     session.campaign &&
@@ -531,6 +568,7 @@ export function answerSurvivalQuestion(
         }
       : {}),
     ...(won && session.skill ? { earnedLeaves: bossMastered ? 2 : 1 } : {}),
+    ...(exhausted ? { endReason: "QUESTION_LIMIT" } : {}),
     bestStreak: Math.max(session.bestStreak, streak),
     xp:
       session.xp +
@@ -553,7 +591,7 @@ export function answerSurvivalQuestion(
       ? session.attempts.length + 1 === session.reviewOf?.length
         ? "REVIEWED"
         : "ACTIVE"
-      : turn.health === 0
+      : turn.health === 0 || exhausted
         ? "LOST"
         : won
           ? "WON"
@@ -612,7 +650,10 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
       ].map((id) => wordResult(session, id))
     : [];
   const units = attackUnits(session);
-  const round = wave(units);
+  const { round, maxUnits, remaining } = survivalEncounter(
+    units,
+    session.combat?.rulesVersion,
+  );
   const seen = seenWords(session);
   return {
     id: session.id,
@@ -637,11 +678,20 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     sourceSize: session.eligible.length,
     remainingWords: session.eligible.filter((id) => !seen.has(id)).length,
     reviewSize: session.reviewOf?.length ?? 0,
-    enemyHealth: Math.max(0, (round * correctPerWave - units) * damagePerUnit),
-    enemyMaxHealth: correctPerWave * damagePerUnit,
+    enemyHealth: Math.max(0, remaining * damagePerUnit),
+    enemyMaxHealth: maxUnits * damagePerUnit,
     baseDamage: damagePerUnit,
+    ...(session.questionLimit !== undefined
+      ? {
+          questionsLeft: Math.max(
+            0,
+            session.questionLimit - session.attempts.length,
+          ),
+        }
+      : {}),
+    ...(session.endReason ? { endReason: session.endReason } : {}),
     ...(round === 3 && !session.reviewOf
-      ? { bossPhase: bossPhase(correctToWin - units) }
+      ? { bossPhase: bossPhase(remaining, session.combat?.rulesVersion) }
       : {}),
     ...(session.campaign
       ? {
@@ -667,7 +717,7 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
             maxEnergy: maxSurvivalEnergy,
             ...monsterMove(
               round,
-              round * correctPerWave - units,
+              remaining,
               session.attempts.length,
               session.combat,
             ),

@@ -637,7 +637,8 @@ describe("Vocabulary Survival", () => {
         case "SPELLING":
           expect(view.options).toEqual([]);
           expect(view.letters?.join("")).not.toBe(target.spelling);
-          expect(view.prompt.toLowerCase()).not.toContain(target.spelling);
+          expect(view.prompt).toBeTypeOf("string");
+          expect(view.prompt?.toLowerCase()).not.toContain(target.spelling);
           expect(() =>
             answerSurvivalQuestion(session, question.id, ""),
           ).toThrow("VALIDATION_FAILED");

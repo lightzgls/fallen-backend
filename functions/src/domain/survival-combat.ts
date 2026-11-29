@@ -9,15 +9,65 @@ export const guardCost = 1;
 export const skillCost = 3;
 export const skillCooldown = 2;
 export const tacticalCombatRules = 2;
-export const currentCombatRules = 3;
+export const dragonCombatRules = 3;
+export const currentCombatRules = 4;
 export type SurvivalCombatRules =
-  typeof tacticalCombatRules | typeof currentCombatRules;
+  | typeof tacticalCombatRules
+  | typeof dragonCombatRules
+  | typeof currentCombatRules;
 const shieldCombo = 5;
-const bossEnrageUnits = 2;
 const normalBossMoves = ["BREATH", "LEAF", "WARD"] as const;
 
-export function bossPhase(remainingUnits: number) {
-  return remainingUnits <= bossEnrageUnits ? "ENRAGED" : "NORMAL";
+export const survivalHearts = 3;
+export const damagePerUnit = 20;
+export const minimumSurvivalWords = 12;
+const legacyWaves = [4, 4, 4] as const;
+const balancedWaves = [3, 4, 5] as const;
+const spareQuestions = 6;
+
+export function combatBalance(version?: SurvivalCombatRules) {
+  const [first, second, boss] =
+    version === currentCombatRules ? balancedWaves : legacyWaves;
+  const bossStart = first + second;
+  return { first, second, boss, bossStart, total: bossStart + boss };
+}
+
+export function questionBudget(
+  startingUnits: number,
+  version?: SurvivalCombatRules,
+) {
+  return version === currentCombatRules
+    ? combatBalance(version).total - startingUnits + spareQuestions
+    : undefined;
+}
+
+export function survivalEncounter(
+  units: number,
+  version?: SurvivalCombatRules,
+) {
+  const balance = combatBalance(version);
+  if (units < balance.first)
+    return {
+      round: 1,
+      maxUnits: balance.first,
+      remaining: balance.first - units,
+    };
+  if (units < balance.bossStart)
+    return {
+      round: 2,
+      maxUnits: balance.second,
+      remaining: balance.bossStart - units,
+    };
+  return { round: 3, maxUnits: balance.boss, remaining: balance.total - units };
+}
+
+export function bossPhase(
+  remainingUnits: number,
+  version?: SurvivalCombatRules,
+) {
+  return remainingUnits * 2 <= combatBalance(version).boss
+    ? "ENRAGED"
+    : "NORMAL";
 }
 
 export interface SurvivalCombat {
@@ -38,9 +88,9 @@ export function monsterMove(
   let intent: SurvivalIntent = "CHARGE";
   if (round === 3) {
     intent =
-      bossPhase(remainingUnits) === "ENRAGED"
+      bossPhase(remainingUnits, combat.rulesVersion) === "ENRAGED"
         ? "FRENZY"
-        : combat.rulesVersion === currentCombatRules
+        : (combat.rulesVersion ?? 0) >= dragonCombatRules
           ? normalBossMoves[(attempts + 1) % normalBossMoves.length]
           : "BREATH";
   } else if (round === 2)

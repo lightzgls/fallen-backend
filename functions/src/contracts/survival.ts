@@ -10,6 +10,7 @@ import type { SourceRead } from "../domain/dictionary/source.js";
 import { survivalSkills, type SurvivalSession } from "../domain/survival.js";
 import {
   currentCombatRules,
+  dragonCombatRules,
   survivalCommands,
   tacticalCombatRules,
 } from "../domain/survival-combat.js";
@@ -27,7 +28,11 @@ export const startSurvivalInput = survivalSourceInput.extend({
   skill: z.enum(survivalSkills).optional(),
   tactical: z.boolean().optional(),
   combatRules: z
-    .union([z.literal(tacticalCombatRules), z.literal(currentCombatRules)])
+    .union([
+      z.literal(tacticalCombatRules),
+      z.literal(dragonCombatRules),
+      z.literal(currentCombatRules),
+    ])
     .optional(),
   stage: z.number().int().positive().optional(),
   relaxed: z.boolean().optional(),
