@@ -41,7 +41,7 @@ export {
   getChart,
   getRecentSets,
 } from "./routes/learning.js";
-export { getLearningTopics, getLearningTopicRecommendations } from "./routes/topic-recommendations.js";
+export { getLearningTopics, getLearningTopicRecommendations, recordTopicStudy } from "./routes/topic-recommendations.js";
 export { getEnglishLevelAssessment, estimateEnglishLevel, saveEnglishLevel } from "./routes/english-level.js";
 export {
   startGame,

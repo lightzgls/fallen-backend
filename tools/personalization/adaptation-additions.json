@@ -1,0 +1,71 @@
+[
+  {
+    "wordId": "bread",
+    "meaningId": "bread-food",
+    "spelling": "bread",
+    "partOfSpeech": "noun",
+    "cefr": "A1",
+    "topicIds": [
+      "food",
+      "daily"
+    ],
+    "text": "bánh mì",
+    "example": "I eat bread with my soup.",
+    "exampleTranslation": "Tôi ăn bánh mì với súp."
+  },
+  {
+    "wordId": "egg",
+    "meaningId": "egg-food",
+    "spelling": "egg",
+    "partOfSpeech": "noun",
+    "cefr": "A1",
+    "topicIds": [
+      "food",
+      "daily"
+    ],
+    "text": "trứng",
+    "example": "She cooks an egg for breakfast.",
+    "exampleTranslation": "Cô ấy nấu một quả trứng cho bữa sáng."
+  },
+  {
+    "wordId": "apple",
+    "meaningId": "apple-fruit",
+    "spelling": "apple",
+    "partOfSpeech": "noun",
+    "cefr": "A1",
+    "topicIds": [
+      "food"
+    ],
+    "text": "quả táo",
+    "example": "He takes an apple to school.",
+    "exampleTranslation": "Cậu ấy mang một quả táo đến trường."
+  },
+  {
+    "wordId": "water",
+    "meaningId": "water-drink",
+    "spelling": "water",
+    "partOfSpeech": "noun",
+    "cefr": "A1",
+    "topicIds": [
+      "food",
+      "daily",
+      "camping"
+    ],
+    "text": "nước",
+    "example": "Drink some water after your walk.",
+    "exampleTranslation": "Hãy uống chút nước sau khi đi bộ."
+  },
+  {
+    "wordId": "read",
+    "meaningId": "read-books",
+    "spelling": "read",
+    "partOfSpeech": "verb",
+    "cefr": "A1",
+    "topicIds": [
+      "daily"
+    ],
+    "text": "đọc",
+    "example": "I read a book before bed.",
+    "exampleTranslation": "Tôi đọc sách trước khi đi ngủ."
+  }
+]

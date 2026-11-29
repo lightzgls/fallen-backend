@@ -1,5 +1,5 @@
 {
-  "releaseId": "personalization-pilot-v1",
+  "releaseId": "personalization-pilot-v2",
   "model": {
     "id": "intfloat/multilingual-e5-base",
     "revision": "d13f1b27baf31030b7fd040960d60d909913633f"
@@ -748,6 +748,80 @@
         "daily": 0.788692,
         "travel": 0.81944,
         "camping": 0.832393
+      }
+    },
+    {
+      "wordId": "topic-bread",
+      "meaningId": "bread-food",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.817054,
+        "daily": 0.757683,
+        "travel": 0.765528,
+        "camping": 0.743473
+      }
+    },
+    {
+      "wordId": "topic-egg",
+      "meaningId": "egg-food",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.804214,
+        "daily": 0.77388,
+        "travel": 0.763565,
+        "camping": 0.752478
+      }
+    },
+    {
+      "wordId": "topic-apple",
+      "meaningId": "apple-fruit",
+      "cefr": "A1",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.796058,
+        "daily": 0.762821,
+        "travel": 0.773247,
+        "camping": 0.758781
+      }
+    },
+    {
+      "wordId": "topic-water",
+      "meaningId": "water-drink",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily",
+        "camping"
+      ],
+      "scores": {
+        "food": 0.815793,
+        "daily": 0.7736,
+        "travel": 0.795397,
+        "camping": 0.753541
+      }
+    },
+    {
+      "wordId": "topic-read",
+      "meaningId": "read-books",
+      "cefr": "A1",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.800351,
+        "daily": 0.769704,
+        "travel": 0.790328,
+        "camping": 0.753502
       }
     }
   ]

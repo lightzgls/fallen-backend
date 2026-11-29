@@ -3,22 +3,38 @@ import { topicRecommendationHandlers } from "../../functions/src/routes/topic-re
 import catalog from "../../functions/src/services/learning/topic-catalog.json" with { type: "json" };
 import { db, type Data } from "../../functions/src/shared/core.js";
 import seed from "../../tools/personalization/seed.json" with { type: "json" };
-import { businessCode, publicActor, resetData } from "./fixtures.js";
+import additions from "../../tools/personalization/adaptation-additions.json" with { type: "json" };
+import {
+  businessCode,
+  learner,
+  otherLearner,
+  publicActor,
+  resetData,
+} from "./fixtures.js";
 
 const releaseId = catalog.releaseId;
-const recommend = async (input: unknown) =>
-  (await topicRecommendationHandlers.recommend(publicActor, input)) as Data;
+const recommend = async (input: unknown, actor = publicActor) =>
+  (await topicRecommendationHandlers.recommend(actor, input)) as Data;
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString();
 
 beforeEach(async () => {
   await resetData();
   const words = new Map<string, typeof seed.senses>();
-  for (const sense of seed.senses) {
+  for (const sense of [...seed.senses, ...additions]) {
     const wordId = `topic-${sense.wordId}`;
     const meanings = words.get(wordId) ?? [];
     meanings.push(sense);
     words.set(wordId, meanings);
   }
   const batch = db.batch();
+  for (const actor of [learner, otherLearner]) {
+    batch.set(db.doc(`accountStates/${actor.uid}`), {
+      uid: actor.uid,
+      status: "ACTIVE",
+      version: 1,
+    });
+  }
   batch.set(db.doc(`dictionaryReleases/${releaseId}`), { state: "PUBLISHED" });
   for (const [wordId, senses] of words) {
     batch.set(db.doc(`dictionaryReleases/${releaseId}/entries/${wordId}`), {
@@ -69,7 +85,7 @@ describe("topic recommendations", () => {
         topicId: "food",
         cefrLevel: "A1",
       });
-      expect(result.result.items).toHaveLength(8);
+      expect(result.result.items).toHaveLength(10);
       expect(result.result.items[0]).toMatchObject({
         wordVersion: 3,
         meaning: { id: expect.any(String), text: expect.any(String) },
@@ -95,6 +111,137 @@ describe("topic recommendations", () => {
     );
     expect(intermediate.items).toHaveLength(10);
     expect(intermediate.items[0]).toMatchObject({ cefr: "B1", wordVersion: 3 });
+  });
+
+  it("replenishes both topics after coffee and leaves another account unchanged", async () => {
+    const affectedTopicIds = ["daily", "food"];
+    const getLists = (actor = learner) =>
+      Promise.all(
+        affectedTopicIds.map((topicId) =>
+          recommend({ topicId, useLearningProgress: true }, actor),
+        ),
+      );
+    const before = await getLists();
+    const input = {
+      commandId: "learn-coffee",
+      releaseId,
+      topicId: "food",
+      attempts: [
+        {
+          meaningId: "coffee-drink",
+          outcome: "LEARNED",
+          occurredAt: daysAgo(1),
+        },
+      ],
+    };
+    expect(
+      await businessCode(
+        topicRecommendationHandlers.record(publicActor, input),
+      ),
+    ).toBe("UNAUTHENTICATED");
+    expect(
+      await businessCode(
+        topicRecommendationHandlers.record(learner, {
+          ...input,
+          topicId: "travel",
+        }),
+      ),
+    ).toBe("VALIDATION_FAILED");
+    const receipt = await topicRecommendationHandlers.record(learner, input);
+    expect(receipt).toEqual({ learned: 1, reviews: 0, affectedTopicIds });
+    expect(await topicRecommendationHandlers.record(learner, input)).toEqual(
+      receipt,
+    );
+    expect(
+      await topicRecommendationHandlers.record(learner, {
+        ...input,
+        commandId: "learn-coffee-again",
+      }),
+    ).toEqual({ learned: 0, reviews: 0, affectedTopicIds: [] });
+    const after = await getLists();
+    for (const [index, output] of after.entries()) {
+      const originalIds = new Set(
+        before[index].items.map((item: Data) => item.meaningId),
+      );
+      expect(output.items).toHaveLength(10);
+      expect(
+        output.items.some((item: Data) => !originalIds.has(item.meaningId)),
+      ).toBe(true);
+      expect(
+        output.items.some((item: Data) => item.meaningId === "coffee-drink"),
+      ).toBe(false);
+    }
+    expect(await getLists(otherLearner)).toEqual(before);
+  });
+
+  it("probes the next difficulty only after delayed evidence and promotes on retained harder words", async () => {
+    const topicId = "travel";
+    const base = ["ticket-travel", "hotel-accommodation", "map-navigation"];
+    const advanced = ["passport-document", "luggage-travel", "tent-shelter"];
+    const learn = (ids: string[], days: number) =>
+      ids.map((meaningId) => ({
+        meaningId,
+        outcome: "LEARNED",
+        occurredAt: daysAgo(days),
+      }));
+    const recall = (ids: string[], days: number) =>
+      ids.map((meaningId) => ({
+        meaningId,
+        outcome: "REMEMBERED",
+        occurredAt: daysAgo(days),
+      }));
+    const record = (commandId: string, attempts: Data[]) =>
+      topicRecommendationHandlers.record(learner, {
+        releaseId,
+        topicId,
+        commandId,
+        attempts,
+      });
+    const suggestions = () =>
+      recommend(
+        { topicId, cefrLevel: "A1", useLearningProgress: true },
+        learner,
+      );
+
+    await record("learn-travel", learn(base, 7));
+    expect(await record("review-too-early", recall(base, 7))).toMatchObject({
+      reviews: 0,
+    });
+    await record("first-review-day", recall(base, 6));
+    expect(await record("duplicate-review-day", recall(base, 6))).toMatchObject(
+      { reviews: 0 },
+    );
+    expect(
+      (await suggestions()).items.some((item: Data) => item.isChallenge),
+    ).toBe(false);
+    await record("second-review-day", recall(base.slice(0, 1), 5));
+    const trial = await suggestions();
+    expect(trial.effectiveCefrLevel).toBe("A1");
+    expect(
+      trial.items
+        .filter((item: Data) => item.isChallenge)
+        .map((item: Data) => item.cefr),
+    ).toEqual(["A2", "A2"]);
+
+    await record("study-harder", [
+      ...learn(advanced, 4),
+      ...recall(advanced, 3),
+      ...recall(advanced.slice(0, 1), 2),
+    ]);
+    const promoted = await suggestions();
+    expect(promoted).toMatchObject({
+      cefrLevel: "A1",
+      effectiveCefrLevel: "A2",
+    });
+    const list = await topicRecommendationHandlers.list(learner, {
+      useLearningProgress: true,
+      interestTopicIds: ["food"],
+    });
+    expect(list.items.map((item) => item.id).slice(0, 2)).toEqual([
+      "food",
+      "travel",
+    ]);
+    expect(list.items).toHaveLength(4);
   });
 
   it("changes ranking with interests and deduplicates selected interest IDs", async () => {

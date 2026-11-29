@@ -96,14 +96,14 @@ Backend lọc chủ đề và độ khó trước. Trong cùng mức độ khó,
 Chạy từ thư mục `fallEN` để tạo đồng thời danh mục điểm và bản từ điển tương ứng. Thêm `--model-path <thư-mục>` để dùng trọng số E5 local.
 
 ```sh
-python -B tools/personalization/export_topic_catalog.py --catalog functions/src/services/learning/topic-catalog.json --manifest ../artifacts/ses-01-dictionary-manifest.json
-npx tsx tools/dictionary/check-local.ts ../artifacts/ses-01-dictionary-manifest.json
+python -B tools/personalization/export_topic_catalog.py --additions tools/personalization/adaptation-additions.json --release-id personalization-pilot-v2 --catalog functions/src/services/learning/topic-catalog.json --manifest ../artifacts/adp-01-dictionary-manifest.json
+npx tsx tools/dictionary/check-local.ts ../artifacts/adp-01-dictionary-manifest.json
 ```
 
-Danh mục đi kèm bản thử có 4 chủ đề và dùng bản phát hành `personalization-pilot-v1`. Trên **emulator `demo-fallen` cô lập và còn trống**, đặt `GCLOUD_PROJECT` và `GOOGLE_CLOUD_PROJECT` bằng `demo-fallen`, đồng thời trỏ `FIRESTORE_EMULATOR_HOST` và `STORAGE_EMULATOR_HOST` tới hai emulator đang chạy. Sau đó nạp manifest bằng lệnh đã kiểm tra dưới đây. Lệnh này cập nhật bản phát hành đang hoạt động trong emulator.
+Danh mục đi kèm bản thử có 4 chủ đề và dùng bản phát hành `personalization-pilot-v2`. Bản này thêm 5 nghĩa so với v1 để các bộ có đủ ứng viên thử bổ sung từ mới. Trên **emulator `demo-fallen` cô lập và còn trống**, đặt `GCLOUD_PROJECT` và `GOOGLE_CLOUD_PROJECT` bằng `demo-fallen`, đồng thời trỏ `FIRESTORE_EMULATOR_HOST` và `STORAGE_EMULATOR_HOST` tới hai emulator đang chạy. Lệnh nạp manifest cập nhật bản phát hành đang hoạt động trong emulator.
 
 ```sh
-npx tsx tools/dictionary/publish-file.ts ../artifacts/ses-01-dictionary-manifest.json demo-fallen 0 ses-01-publish-pilot-v1
+npx tsx tools/dictionary/publish-file.ts ../artifacts/adp-01-dictionary-manifest.json demo-fallen 0 adp-01-publish-pilot-v2
 ```
 
 Khi mở rộng kho, tạo cùng lúc cặp manifest và danh mục điểm mới, với mã từ và mã nghĩa đã được đối chiếu.
@@ -123,3 +123,23 @@ Backend dùng A1 làm mức khởi điểm mặc định. Để gợi ý A2, ng�
 Hai bước lấy câu hỏi và ước lượng dùng được cho chế độ khách. Android có thể lưu lựa chọn hoặc kết quả trong hồ sơ local. Người đã đăng nhập gọi `saveEnglishLevel` để lưu vào `getProfile().user.englishLevel`. Đọc `profileVersion` từ hồ sơ trước khi lưu. Khi lỗi `CONFLICT`, tải lại hồ sơ trước khi gửi một thao tác mới. Khi thử lại thao tác vì chưa nhận phản hồi, dùng đúng `commandId` và cùng dữ liệu để nhận lại kết quả.
 
 Khi mở tab Chủ đề, Android gửi `englishLevel.cefrLevel` đã chọn hoặc đã ước lượng vào `getLearningTopicRecommendations`. Các hồ sơ tạo trước tính năng này có thể thiếu `englishLevel` và dùng mức khởi điểm mặc định của API gợi ý.
+
+## Điều chỉnh gợi ý theo quá trình học ADP-01
+
+Người đã đăng nhập gửi một lô tối đa 30 kết quả từ tab Chủ đề qua `recordTopicStudy`. Các trường `topicId`, `releaseId` và `meaningId` lấy từ bài đang học.
+
+```json
+{
+  "commandId": "study-food-001",
+  "topicId": "food",
+  "releaseId": "personalization-pilot-v2",
+  "attempts": [
+    { "meaningId": "coffee-drink", "outcome": "LEARNED", "occurredAt": "2026-11-29T09:00:00Z" }
+  ]
+}
+```
+
+- `LEARNED` xác nhận người học đã học xong nghĩa. `REMEMBERED` và `NOT_REMEMBERED` là kết quả thử nhớ lại. Khi lưu offline, giữ thời điểm làm bài và đồng bộ các lô theo thứ tự. Backend bỏ qua lượt ôn quá sớm hoặc lượt thứ hai của cùng một nghĩa trong cùng ngày UTC+7. Khi gửi lại do mất kết nối, giữ nguyên `commandId` và payload. Phản hồi có `{ learned, reviews, affectedTopicIds }`.
+- Gửi `useLearningProgress: true` khi người đã đăng nhập gọi `getLearningTopicRecommendations` để lọc nghĩa đã học và lấy gợi ý mới cho bộ đang mở. Mọi bộ gắn với nghĩa vừa học nhận tín hiệu bổ sung từ mới. Phản hồi ghi `effectiveCefrLevel` và đánh dấu từ khó thử bằng `isChallenge`. Mức `cefrLevel` ban đầu vẫn nằm trong hồ sơ. SRS hiện có tiếp tục xử lý lịch ôn.
+- `getLearningTopics` nhận `interestTopicIds` và `useLearningProgress`. Các sở thích được đưa lên đầu. Trong mỗi nhóm, lượt học chủ động gần đây có thể đưa một chủ đề lên trước. Cả hai tham số đều tùy chọn. Khách tiếp tục dùng danh mục và gợi ý cơ bản.
+- Quy tắc thử nghiệm cần ít nhất 3 nghĩa nhớ đúng ở một mức trên ít nhất 2 ngày, tỷ lệ đúng từ 80% trong các lượt ôn gần đây, và lượt ôn cách lần học đầu tối thiểu 24 giờ. Backend thử tối đa 2 từ ở mức kế tiếp và giảm còn 1 khi tỷ lệ quên các từ thử là từ một nửa. Chỉ tăng mức gợi ý khi bằng chứng ở mức hiện tại và mức kế tiếp cùng đạt ngưỡng. Backend dùng tối đa 30 lượt ôn gần đây trên mỗi bộ trong khoảng 3 tuần.
