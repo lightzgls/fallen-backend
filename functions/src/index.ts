@@ -41,6 +41,7 @@ export {
   getChart,
   getRecentSets,
 } from "./routes/learning.js";
+export { getLearningTopics, getLearningTopicRecommendations } from "./routes/topic-recommendations.js";
 export {
   startGame,
   createRound,

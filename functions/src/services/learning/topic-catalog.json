@@ -1,0 +1,754 @@
+{
+  "releaseId": "personalization-pilot-v1",
+  "model": {
+    "id": "intfloat/multilingual-e5-base",
+    "revision": "d13f1b27baf31030b7fd040960d60d909913633f"
+  },
+  "topics": [
+    {
+      "id": "food",
+      "title": "Ăn uống"
+    },
+    {
+      "id": "daily",
+      "title": "Sinh hoạt hằng ngày"
+    },
+    {
+      "id": "travel",
+      "title": "Du lịch"
+    },
+    {
+      "id": "camping",
+      "title": "Cắm trại"
+    }
+  ],
+  "candidates": [
+    {
+      "wordId": "topic-coffee",
+      "meaningId": "coffee-drink",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.801912,
+        "daily": 0.775681,
+        "travel": 0.780544,
+        "camping": 0.772355
+      }
+    },
+    {
+      "wordId": "topic-tea",
+      "meaningId": "tea-drink",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.806153,
+        "daily": 0.76991,
+        "travel": 0.773109,
+        "camping": 0.732321
+      }
+    },
+    {
+      "wordId": "topic-milk",
+      "meaningId": "milk-drink",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.80388,
+        "daily": 0.763083,
+        "travel": 0.770569,
+        "camping": 0.746312
+      }
+    },
+    {
+      "wordId": "topic-juice",
+      "meaningId": "juice-drink",
+      "cefr": "A1",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.810215,
+        "daily": 0.780367,
+        "travel": 0.779138,
+        "camping": 0.767982
+      }
+    },
+    {
+      "wordId": "topic-rice",
+      "meaningId": "rice-food",
+      "cefr": "A1",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.81682,
+        "daily": 0.769376,
+        "travel": 0.769667,
+        "camping": 0.743876
+      }
+    },
+    {
+      "wordId": "topic-breakfast",
+      "meaningId": "breakfast-meal",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.83377,
+        "daily": 0.806664,
+        "travel": 0.793188,
+        "camping": 0.777594
+      }
+    },
+    {
+      "wordId": "topic-menu",
+      "meaningId": "menu-restaurant",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.829936,
+        "daily": 0.773374,
+        "travel": 0.794503,
+        "camping": 0.754633
+      }
+    },
+    {
+      "wordId": "topic-order",
+      "meaningId": "order-food",
+      "cefr": "A2",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.812821,
+        "daily": 0.770322,
+        "travel": 0.79025,
+        "camping": 0.753492
+      }
+    },
+    {
+      "wordId": "topic-bill",
+      "meaningId": "bill-restaurant",
+      "cefr": "A2",
+      "topicIds": [
+        "food",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.782175,
+        "daily": 0.753208,
+        "travel": 0.770229,
+        "camping": 0.729887
+      }
+    },
+    {
+      "wordId": "topic-ingredient",
+      "meaningId": "ingredient-cooking",
+      "cefr": "B1",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.795845,
+        "daily": 0.751893,
+        "travel": 0.761395,
+        "camping": 0.752989
+      }
+    },
+    {
+      "wordId": "topic-portion",
+      "meaningId": "portion-food",
+      "cefr": "B1",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.817226,
+        "daily": 0.755991,
+        "travel": 0.772527,
+        "camping": 0.745991
+      }
+    },
+    {
+      "wordId": "topic-leftovers",
+      "meaningId": "leftovers-food",
+      "cefr": "B1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.820031,
+        "daily": 0.766383,
+        "travel": 0.776991,
+        "camping": 0.747799
+      }
+    },
+    {
+      "wordId": "topic-spicy",
+      "meaningId": "spicy-taste",
+      "cefr": "A2",
+      "topicIds": [
+        "food"
+      ],
+      "scores": {
+        "food": 0.783224,
+        "daily": 0.751102,
+        "travel": 0.76791,
+        "camping": 0.755627
+      }
+    },
+    {
+      "wordId": "topic-snack",
+      "meaningId": "snack-food",
+      "cefr": "A2",
+      "topicIds": [
+        "food",
+        "camping",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.830307,
+        "daily": 0.776623,
+        "travel": 0.785253,
+        "camping": 0.756334
+      }
+    },
+    {
+      "wordId": "topic-wake-up",
+      "meaningId": "wake-up-sleep",
+      "cefr": "A1",
+      "topicIds": [
+        "daily",
+        "camping"
+      ],
+      "scores": {
+        "food": 0.792875,
+        "daily": 0.778857,
+        "travel": 0.78035,
+        "camping": 0.763462
+      }
+    },
+    {
+      "wordId": "topic-get-ready",
+      "meaningId": "get-ready-prepare",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.79974,
+        "daily": 0.775169,
+        "travel": 0.783018,
+        "camping": 0.768336
+      }
+    },
+    {
+      "wordId": "topic-shower",
+      "meaningId": "shower-washing",
+      "cefr": "A1",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.782054,
+        "daily": 0.790189,
+        "travel": 0.784952,
+        "camping": 0.760985
+      }
+    },
+    {
+      "wordId": "topic-brush",
+      "meaningId": "brush-clean-teeth",
+      "cefr": "A1",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.799821,
+        "daily": 0.779675,
+        "travel": 0.776928,
+        "camping": 0.756527
+      }
+    },
+    {
+      "wordId": "topic-bedtime",
+      "meaningId": "bedtime-sleep",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "camping"
+      ],
+      "scores": {
+        "food": 0.782394,
+        "daily": 0.778261,
+        "travel": 0.788804,
+        "camping": 0.760832
+      }
+    },
+    {
+      "wordId": "topic-routine",
+      "meaningId": "routine-habit",
+      "cefr": "B1",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.805668,
+        "daily": 0.839899,
+        "travel": 0.793789,
+        "camping": 0.764579
+      }
+    },
+    {
+      "wordId": "topic-commute",
+      "meaningId": "commute-work-travel",
+      "cefr": "B1",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.779359,
+        "daily": 0.784978,
+        "travel": 0.789107,
+        "camping": 0.773175
+      }
+    },
+    {
+      "wordId": "topic-errand",
+      "meaningId": "errand-daily-task",
+      "cefr": "B1",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.792935,
+        "daily": 0.782205,
+        "travel": 0.795301,
+        "camping": 0.762396
+      }
+    },
+    {
+      "wordId": "topic-laundry",
+      "meaningId": "laundry-clothes",
+      "cefr": "A2",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.79957,
+        "daily": 0.791254,
+        "travel": 0.788301,
+        "camping": 0.776726
+      }
+    },
+    {
+      "wordId": "topic-alarm",
+      "meaningId": "alarm-wake-up",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.779479,
+        "daily": 0.780048,
+        "travel": 0.771831,
+        "camping": 0.763806
+      }
+    },
+    {
+      "wordId": "topic-tidy",
+      "meaningId": "tidy-clean",
+      "cefr": "A2",
+      "topicIds": [
+        "daily"
+      ],
+      "scores": {
+        "food": 0.793805,
+        "daily": 0.762629,
+        "travel": 0.772168,
+        "camping": 0.736596
+      }
+    },
+    {
+      "wordId": "topic-ticket",
+      "meaningId": "ticket-travel",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.798247,
+        "daily": 0.771871,
+        "travel": 0.821643,
+        "camping": 0.773093
+      }
+    },
+    {
+      "wordId": "topic-hotel",
+      "meaningId": "hotel-accommodation",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.800429,
+        "daily": 0.769165,
+        "travel": 0.817333,
+        "camping": 0.771779
+      }
+    },
+    {
+      "wordId": "topic-bus-stop",
+      "meaningId": "bus-stop-transport",
+      "cefr": "A1",
+      "topicIds": [
+        "travel",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.777077,
+        "daily": 0.764529,
+        "travel": 0.792221,
+        "camping": 0.765494
+      }
+    },
+    {
+      "wordId": "topic-airport",
+      "meaningId": "airport-travel",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.765174,
+        "daily": 0.759157,
+        "travel": 0.779171,
+        "camping": 0.761587
+      }
+    },
+    {
+      "wordId": "topic-map",
+      "meaningId": "map-navigation",
+      "cefr": "A1",
+      "topicIds": [
+        "travel",
+        "camping"
+      ],
+      "scores": {
+        "food": 0.786207,
+        "daily": 0.774253,
+        "travel": 0.795544,
+        "camping": 0.783976
+      }
+    },
+    {
+      "wordId": "topic-passport",
+      "meaningId": "passport-document",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.782788,
+        "daily": 0.781503,
+        "travel": 0.796206,
+        "camping": 0.75788
+      }
+    },
+    {
+      "wordId": "topic-check-in",
+      "meaningId": "check-in-hotel",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.787788,
+        "daily": 0.76743,
+        "travel": 0.797872,
+        "camping": 0.765749
+      }
+    },
+    {
+      "wordId": "topic-luggage",
+      "meaningId": "luggage-travel",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.782121,
+        "daily": 0.751323,
+        "travel": 0.80119,
+        "camping": 0.753915
+      }
+    },
+    {
+      "wordId": "topic-delay",
+      "meaningId": "delay-travel",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.7636,
+        "daily": 0.747367,
+        "travel": 0.784252,
+        "camping": 0.749572
+      }
+    },
+    {
+      "wordId": "topic-reservation",
+      "meaningId": "reservation-booking",
+      "cefr": "B1",
+      "topicIds": [
+        "travel",
+        "food"
+      ],
+      "scores": {
+        "food": 0.805983,
+        "daily": 0.763226,
+        "travel": 0.808224,
+        "camping": 0.767765
+      }
+    },
+    {
+      "wordId": "topic-destination",
+      "meaningId": "destination-travel",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.794964,
+        "daily": 0.772261,
+        "travel": 0.828373,
+        "camping": 0.770357
+      }
+    },
+    {
+      "wordId": "topic-board",
+      "meaningId": "board-transport",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "scores": {
+        "food": 0.788276,
+        "daily": 0.768499,
+        "travel": 0.808684,
+        "camping": 0.783791
+      }
+    },
+    {
+      "wordId": "topic-board",
+      "meaningId": "board-wood",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "scores": {
+        "food": 0.760324,
+        "daily": 0.749185,
+        "travel": 0.774613,
+        "camping": 0.765539
+      }
+    },
+    {
+      "wordId": "topic-tent",
+      "meaningId": "tent-shelter",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.760959,
+        "daily": 0.745471,
+        "travel": 0.758248,
+        "camping": 0.766621
+      }
+    },
+    {
+      "wordId": "topic-campfire",
+      "meaningId": "campfire-outdoors",
+      "cefr": "B1",
+      "topicIds": [
+        "camping"
+      ],
+      "scores": {
+        "food": 0.782688,
+        "daily": 0.770754,
+        "travel": 0.790316,
+        "camping": 0.836866
+      }
+    },
+    {
+      "wordId": "topic-campsite",
+      "meaningId": "campsite-outdoors",
+      "cefr": "B1",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.762951,
+        "daily": 0.761815,
+        "travel": 0.789916,
+        "camping": 0.851472
+      }
+    },
+    {
+      "wordId": "topic-trail",
+      "meaningId": "trail-path",
+      "cefr": "B1",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.772934,
+        "daily": 0.756631,
+        "travel": 0.799763,
+        "camping": 0.766128
+      }
+    },
+    {
+      "wordId": "topic-backpack",
+      "meaningId": "backpack-bag",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "scores": {
+        "food": 0.78076,
+        "daily": 0.766681,
+        "travel": 0.773807,
+        "camping": 0.765723
+      }
+    },
+    {
+      "wordId": "topic-flashlight",
+      "meaningId": "flashlight-light",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "scores": {
+        "food": 0.753695,
+        "daily": 0.753022,
+        "travel": 0.765767,
+        "camping": 0.774005
+      }
+    },
+    {
+      "wordId": "topic-sleeping-bag",
+      "meaningId": "sleeping-bag-bed",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "scores": {
+        "food": 0.775777,
+        "daily": 0.76685,
+        "travel": 0.75705,
+        "camping": 0.75092
+      }
+    },
+    {
+      "wordId": "topic-bottle",
+      "meaningId": "bottle-container",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "food",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.795369,
+        "daily": 0.763942,
+        "travel": 0.783333,
+        "camping": 0.758565
+      }
+    },
+    {
+      "wordId": "topic-walk",
+      "meaningId": "walk-on-foot",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.78309,
+        "daily": 0.801376,
+        "travel": 0.804547,
+        "camping": 0.763011
+      }
+    },
+    {
+      "wordId": "topic-raincoat",
+      "meaningId": "raincoat-clothing",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.764564,
+        "daily": 0.769909,
+        "travel": 0.774448,
+        "camping": 0.752852
+      }
+    },
+    {
+      "wordId": "topic-shelter",
+      "meaningId": "shelter-protection",
+      "cefr": "B1",
+      "topicIds": [
+        "camping"
+      ],
+      "scores": {
+        "food": 0.765465,
+        "daily": 0.75434,
+        "travel": 0.776319,
+        "camping": 0.77185
+      }
+    },
+    {
+      "wordId": "topic-weather",
+      "meaningId": "weather-conditions",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "travel",
+        "daily"
+      ],
+      "scores": {
+        "food": 0.797044,
+        "daily": 0.788692,
+        "travel": 0.81944,
+        "camping": 0.832393
+      }
+    }
+  ]
+}

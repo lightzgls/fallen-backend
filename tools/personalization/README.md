@@ -77,3 +77,33 @@ Có thể thêm `--model-path <thư-mục>` để dùng trọng số E5 local. B
 Không có kết quả vượt mức CEFR của ca thử. E5 có nDCG@10 cao hơn từ khóa ở 86/87 ca tiếng Việt và 80/87 ca tiếng Anh.
 
 Soát mẫu kết quả tiếng Việt ở A2 cho thấy hai nguyên nhân làm điểm giảm. Ở **Tiền bạc và ngân hàng**, `cash` với nghĩa *money in coins and notes* hợp chủ đề về nội dung nhưng nguồn chỉ gắn nhãn **Mua sắm**; `bank` nghĩa nơi giữ tiền và cho vay được tính đúng. Ở **Sinh hoạt hằng ngày**, cả danh từ và động từ `exercise` đứng cao dù hai nghĩa được đặt trong chủ đề **Sức khỏe** và **Thể thao** và chiếm chỗ của các thói quen thường ngày khác. Nhóm sẽ dùng nhãn chủ đề và độ khó để chọn ứng viên cho các bộ cố định, rồi dùng E5 để xếp thứ tự các nghĩa trong nhóm ứng viên theo hồ sơ người học.
+
+## API gợi ý chủ đề SES-01
+
+| Firebase Callable | Dữ liệu Android gửi | Kết quả |
+|---|---|---|
+| `getLearningTopics` | `{}` | `{ items: [{ id, title }] }` theo thứ tự mặc định. Android có thể đưa các chủ đề yêu thích lên trước. |
+| `getLearningTopicRecommendations` | `{ topicId: "travel", cefrLevel: "A2", interestTopicIds: ["camping"] }` | `{ topicId, cefrLevel, releaseId, items }` với tối đa 10 nghĩa. |
+
+`cefrLevel` mặc định là `A1`. `interestTopicIds` mặc định là `[]`. Android gửi sở thích và mức hiện có trong hồ sơ, còn backend dùng danh mục và điểm E5 để xếp hạng. Hai API đọc nội dung công khai, dùng được cho chế độ khách và vẫn qua lớp App Check của dự án trên môi trường thật.
+
+Mỗi phần tử trong `items` có `wordId`, `wordVersion`, `meaningId`, `cefr`, `spelling`, trường `phonetic` nếu có, và đối tượng `meaning` có `id`, `partOfSpeech`, `text`, ví dụ và ảnh nếu có. `meaningId` xác định đúng nghĩa trong phiên bản từ điển của từ đó. Khi bấm **Học ngay**, Android dùng lại các mục đang hiển thị cùng `releaseId` để mở và lưu bài. Kết quả có thể ngắn hơn 10 mục nếu kho không đủ từ phù hợp.
+
+Backend lọc chủ đề và độ khó trước. Trong cùng mức độ khó, điểm xếp hạng dùng 60% độ liên quan với chủ đề đang mở và 40% độ liên quan cao nhất với các chủ đề yêu thích khác. Khi người dùng bỏ qua sở thích, điểm của chủ đề đang mở quyết định thứ tự trong cùng mức độ khó. Phiên bản từ được đọc theo `releaseId` bằng lô Firestore. API trả `RELEASE_UNAVAILABLE` khi bản phát hành tương ứng chưa công khai.
+
+### Chuẩn bị dữ liệu thử cho emulator
+
+Chạy từ thư mục `fallEN` để tạo đồng thời danh mục điểm và bản từ điển tương ứng. Thêm `--model-path <thư-mục>` để dùng trọng số E5 local.
+
+```sh
+python -B tools/personalization/export_topic_catalog.py --catalog functions/src/services/learning/topic-catalog.json --manifest ../artifacts/ses-01-dictionary-manifest.json
+npx tsx tools/dictionary/check-local.ts ../artifacts/ses-01-dictionary-manifest.json
+```
+
+Danh mục đi kèm bản thử có 4 chủ đề và dùng bản phát hành `personalization-pilot-v1`. Trên **emulator `demo-fallen` cô lập và còn trống**, đặt `GCLOUD_PROJECT` và `GOOGLE_CLOUD_PROJECT` bằng `demo-fallen`, đồng thời trỏ `FIRESTORE_EMULATOR_HOST` và `STORAGE_EMULATOR_HOST` tới hai emulator đang chạy. Sau đó nạp manifest bằng lệnh đã kiểm tra dưới đây. Lệnh này cập nhật bản phát hành đang hoạt động trong emulator.
+
+```sh
+npx tsx tools/dictionary/publish-file.ts ../artifacts/ses-01-dictionary-manifest.json demo-fallen 0 ses-01-publish-pilot-v1
+```
+
+Khi mở rộng kho, tạo cùng lúc cặp manifest và danh mục điểm mới, với mã từ và mã nghĩa đã được đối chiếu.
