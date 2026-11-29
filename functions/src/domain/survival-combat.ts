@@ -8,9 +8,13 @@ export const maxSurvivalEnergy = 5;
 export const guardCost = 1;
 export const skillCost = 3;
 export const skillCooldown = 2;
-export const currentCombatRules = 2;
+export const tacticalCombatRules = 2;
+export const currentCombatRules = 3;
+export type SurvivalCombatRules =
+  typeof tacticalCombatRules | typeof currentCombatRules;
 const shieldCombo = 5;
 const bossEnrageUnits = 2;
+const normalBossMoves = ["BREATH", "LEAF", "WARD"] as const;
 
 export function bossPhase(remainingUnits: number) {
   return remainingUnits <= bossEnrageUnits ? "ENRAGED" : "NORMAL";
@@ -20,7 +24,7 @@ export interface SurvivalCombat {
   energy: number;
   cooldown: number;
   skillUses?: number;
-  rulesVersion?: typeof currentCombatRules;
+  rulesVersion?: SurvivalCombatRules;
   shieldTurns?: number;
 }
 
@@ -30,11 +34,16 @@ export function monsterMove(
   attempts: number,
   combat: SurvivalCombat,
 ) {
-  const tactical = combat.rulesVersion === currentCombatRules;
+  const tactical = combat.rulesVersion !== undefined;
   let intent: SurvivalIntent = "CHARGE";
-  if (round === 3)
-    intent = bossPhase(remainingUnits) === "ENRAGED" ? "FRENZY" : "BREATH";
-  else if (round === 2)
+  if (round === 3) {
+    intent =
+      bossPhase(remainingUnits) === "ENRAGED"
+        ? "FRENZY"
+        : combat.rulesVersion === currentCombatRules
+          ? normalBossMoves[(attempts + 1) % normalBossMoves.length]
+          : "BREATH";
+  } else if (round === 2)
     intent = (["WARD", "LEAF", "CHARGE"] as const)[attempts % 3];
   else if (tactical && attempts % 4 === 3) intent = "WARD";
   return {
@@ -87,9 +96,9 @@ export function resolveCombat(
     cooldown:
       command === "SKILL" ? skillCooldown : Math.max(0, combat.cooldown - 1),
     skillUses: (combat.skillUses ?? 0) + Number(command === "SKILL"),
-    ...(combat.rulesVersion === currentCombatRules
+    ...(combat.rulesVersion !== undefined
       ? {
-          rulesVersion: currentCombatRules,
+          rulesVersion: combat.rulesVersion,
           shieldTurns: Number(renewShield),
         }
       : {}),

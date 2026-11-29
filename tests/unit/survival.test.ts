@@ -406,6 +406,45 @@ describe("Vocabulary Survival", () => {
     expect(() => answer(noEnergy, false, "GUARD")).toThrow("VALIDATION_FAILED");
   });
 
+  it("cycles three normal Boss moves and only enrages once with combat rules 3", () => {
+    let session: SurvivalSession = {
+      ...game("BASIC"),
+      combat: { energy: 0, cooldown: 0, rulesVersion: 3 },
+    };
+    for (let count = 0; count < 8; count++)
+      session = answer(session, true).session;
+
+    expect(survivalView(session).combat?.intent).toBe("BREATH");
+    const breath = answer(session, false);
+    expect(breath.feedback).toMatchObject({ intent: "BREATH", healthLost: 1 });
+    expect(survivalView(breath.session).combat?.intent).toBe("LEAF");
+    const leaf = answer(breath.session, false, "GUARD");
+    expect(leaf.feedback).toMatchObject({
+      intent: "LEAF",
+      blocked: true,
+      healthLost: 0,
+    });
+    expect(survivalView(leaf.session).combat).toMatchObject({
+      intent: "WARD",
+      absorbsBonus: true,
+    });
+    const ward = answer({ ...leaf.session, skill: "FIRE" }, true, "SKILL");
+    expect(ward.feedback).toMatchObject({
+      intent: "WARD",
+      damage: 20,
+      enemyShield: true,
+    });
+    expect(ward.feedback.bossEnraged).toBeUndefined();
+
+    const enrage = answer(ward.session, true);
+    expect(enrage.feedback.bossEnraged).toBe(true);
+    expect(survivalView(enrage.session).combat).toMatchObject({
+      intent: "FRENZY",
+      rulesVersion: 3,
+    });
+    expect(answer(enrage.session, true).feedback.bossEnraged).toBeUndefined();
+  });
+
   it("keeps tactical combat available after a review without giving the review combat effects", () => {
     const start: SurvivalSession = {
       ...game("BASIC"),

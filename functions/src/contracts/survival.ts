@@ -11,6 +11,7 @@ import { survivalSkills, type SurvivalSession } from "../domain/survival.js";
 import {
   currentCombatRules,
   survivalCommands,
+  tacticalCombatRules,
 } from "../domain/survival-combat.js";
 import type { Data } from "../shared/types.js";
 import type { LearningContext } from "./learning/store.js";
@@ -25,7 +26,9 @@ export const startSurvivalInput = survivalSourceInput.extend({
   challengeMode: z.enum(["MIXED", "MIXED_WITH_AUDIO"]).optional(),
   skill: z.enum(survivalSkills).optional(),
   tactical: z.boolean().optional(),
-  combatRules: z.literal(currentCombatRules).optional(),
+  combatRules: z
+    .union([z.literal(tacticalCombatRules), z.literal(currentCombatRules)])
+    .optional(),
   stage: z.number().int().positive().optional(),
   relaxed: z.boolean().optional(),
 });
