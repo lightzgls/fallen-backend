@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { englishLevelSchema } from "../../contracts/learning/english-level.js";
 import { parse } from "../../shared/validation.js";
 import { plainValue } from "../firebase/records.js";
 
@@ -16,6 +17,7 @@ const profile = z
     avatarMode: z.enum(["DEFAULT", "PROVIDER", "CUSTOM"]),
     profileVersion: z.number(),
     avatarAssetId: z.string().optional(),
+    englishLevel: englishLevelSchema.optional(),
     createdAt: z.date(),
     updatedAt: z.date(),
   })
