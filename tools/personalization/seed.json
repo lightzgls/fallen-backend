@@ -1,0 +1,694 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "fallen-personalization-pilot-v1",
+  "source": {
+    "id": "fallen-authored-personalization-pilot",
+    "name": "fallEN authored pilot",
+    "difficulty": "provisional A1–B1 labels for prototype use"
+  },
+  "topics": {
+    "food": "Ăn uống",
+    "daily": "Sinh hoạt hằng ngày",
+    "travel": "Du lịch",
+    "camping": "Cắm trại"
+  },
+  "senses": [
+    {
+      "wordId": "coffee",
+      "meaningId": "coffee-drink",
+      "spelling": "coffee",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "text": "cà phê",
+      "example": "I make coffee before work.",
+      "exampleTranslation": "Tôi pha cà phê trước khi đi làm."
+    },
+    {
+      "wordId": "tea",
+      "meaningId": "tea-drink",
+      "spelling": "tea",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "text": "trà",
+      "example": "Lan drinks tea after lunch.",
+      "exampleTranslation": "Lan uống trà sau bữa trưa."
+    },
+    {
+      "wordId": "milk",
+      "meaningId": "milk-drink",
+      "spelling": "milk",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "text": "sữa",
+      "example": "There is milk in the fridge.",
+      "exampleTranslation": "Có sữa trong tủ lạnh."
+    },
+    {
+      "wordId": "juice",
+      "meaningId": "juice-drink",
+      "spelling": "juice",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food"
+      ],
+      "text": "nước ép",
+      "example": "Would you like some orange juice?",
+      "exampleTranslation": "Bạn có muốn uống nước cam không?"
+    },
+    {
+      "wordId": "rice",
+      "meaningId": "rice-food",
+      "spelling": "rice",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food"
+      ],
+      "text": "cơm",
+      "example": "We eat rice with fish.",
+      "exampleTranslation": "Chúng tôi ăn cơm với cá."
+    },
+    {
+      "wordId": "breakfast",
+      "meaningId": "breakfast-meal",
+      "spelling": "breakfast",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "text": "bữa sáng",
+      "example": "Breakfast is at eight today.",
+      "exampleTranslation": "Hôm nay ăn sáng lúc tám giờ."
+    },
+    {
+      "wordId": "menu",
+      "meaningId": "menu-restaurant",
+      "spelling": "menu",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "food",
+        "travel"
+      ],
+      "text": "thực đơn",
+      "example": "The menu is on the table.",
+      "exampleTranslation": "Thực đơn ở trên bàn."
+    },
+    {
+      "wordId": "order",
+      "meaningId": "order-food",
+      "spelling": "order",
+      "partOfSpeech": "verb",
+      "cefr": "A2",
+      "topicIds": [
+        "food"
+      ],
+      "text": "gọi món",
+      "example": "Can we order the soup now?",
+      "exampleTranslation": "Bây giờ chúng tôi gọi súp được không?"
+    },
+    {
+      "wordId": "bill",
+      "meaningId": "bill-restaurant",
+      "spelling": "bill",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "food",
+        "travel"
+      ],
+      "text": "hóa đơn",
+      "example": "Dad asked for the bill after dinner.",
+      "exampleTranslation": "Bố xin hóa đơn sau bữa tối."
+    },
+    {
+      "wordId": "ingredient",
+      "meaningId": "ingredient-cooking",
+      "spelling": "ingredient",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "food"
+      ],
+      "text": "nguyên liệu",
+      "example": "Lemon is the last ingredient in this sauce.",
+      "exampleTranslation": "Chanh là nguyên liệu cuối cùng trong món sốt này."
+    },
+    {
+      "wordId": "portion",
+      "meaningId": "portion-food",
+      "spelling": "portion",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "food"
+      ],
+      "text": "khẩu phần",
+      "example": "The café serves a small portion of rice with the fish.",
+      "exampleTranslation": "Quán phục vụ một phần cơm nhỏ cùng với cá."
+    },
+    {
+      "wordId": "leftovers",
+      "meaningId": "leftovers-food",
+      "spelling": "leftovers",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "food",
+        "daily"
+      ],
+      "text": "thức ăn thừa",
+      "example": "I packed the leftovers for lunch.",
+      "exampleTranslation": "Tôi gói thức ăn thừa để ăn trưa."
+    },
+    {
+      "wordId": "spicy",
+      "meaningId": "spicy-taste",
+      "spelling": "spicy",
+      "partOfSpeech": "adjective",
+      "cefr": "A2",
+      "topicIds": [
+        "food"
+      ],
+      "text": "cay",
+      "example": "This soup is too spicy for me.",
+      "exampleTranslation": "Món súp này quá cay đối với tôi."
+    },
+    {
+      "wordId": "snack",
+      "meaningId": "snack-food",
+      "spelling": "snack",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "food",
+        "camping",
+        "daily"
+      ],
+      "text": "đồ ăn nhẹ",
+      "example": "Put a snack in your bag for the walk.",
+      "exampleTranslation": "Hãy bỏ một món ăn nhẹ vào túi để ăn lúc đi bộ."
+    },
+    {
+      "wordId": "wake-up",
+      "meaningId": "wake-up-sleep",
+      "spelling": "wake up",
+      "partOfSpeech": "phrasal_verb",
+      "cefr": "A1",
+      "topicIds": [
+        "daily",
+        "camping"
+      ],
+      "text": "thức dậy",
+      "example": "I wake up before my alarm.",
+      "exampleTranslation": "Tôi thức dậy trước khi chuông báo reo."
+    },
+    {
+      "wordId": "get-ready",
+      "meaningId": "get-ready-prepare",
+      "spelling": "get ready",
+      "partOfSpeech": "phrase",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "text": "chuẩn bị sẵn sàng",
+      "example": "You have ten minutes to get ready.",
+      "exampleTranslation": "Bạn có mười phút để chuẩn bị."
+    },
+    {
+      "wordId": "shower",
+      "meaningId": "shower-washing",
+      "spelling": "shower",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "việc tắm vòi sen",
+      "example": "I take a shower after work.",
+      "exampleTranslation": "Tôi tắm vòi sen sau giờ làm việc."
+    },
+    {
+      "wordId": "brush",
+      "meaningId": "brush-clean-teeth",
+      "spelling": "brush",
+      "partOfSpeech": "verb",
+      "cefr": "A1",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "chải, đánh răng",
+      "example": "Brush your teeth before bed.",
+      "exampleTranslation": "Hãy đánh răng trước khi đi ngủ."
+    },
+    {
+      "wordId": "bedtime",
+      "meaningId": "bedtime-sleep",
+      "spelling": "bedtime",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "camping"
+      ],
+      "text": "giờ đi ngủ",
+      "example": "We read a story at bedtime.",
+      "exampleTranslation": "Chúng tôi đọc truyện vào giờ đi ngủ."
+    },
+    {
+      "wordId": "routine",
+      "meaningId": "routine-habit",
+      "spelling": "routine",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "nếp sinh hoạt",
+      "example": "A short walk is part of my morning routine.",
+      "exampleTranslation": "Đi bộ một lát là một phần nếp sinh hoạt buổi sáng của tôi."
+    },
+    {
+      "wordId": "commute",
+      "meaningId": "commute-work-travel",
+      "spelling": "commute",
+      "partOfSpeech": "verb",
+      "cefr": "B1",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "text": "đi lại giữa nhà và nơi làm việc",
+      "example": "She commutes to work by train.",
+      "exampleTranslation": "Cô ấy đi làm bằng tàu hỏa."
+    },
+    {
+      "wordId": "errand",
+      "meaningId": "errand-daily-task",
+      "spelling": "errand",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "việc vặt cần đi làm",
+      "example": "I have one errand to run before dinner.",
+      "exampleTranslation": "Tôi có một việc vặt cần đi làm trước bữa tối."
+    },
+    {
+      "wordId": "laundry",
+      "meaningId": "laundry-clothes",
+      "spelling": "laundry",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "quần áo cần giặt",
+      "example": "Put your laundry in this basket.",
+      "exampleTranslation": "Bỏ quần áo cần giặt vào giỏ này nhé."
+    },
+    {
+      "wordId": "alarm",
+      "meaningId": "alarm-wake-up",
+      "spelling": "alarm",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "daily",
+        "travel"
+      ],
+      "text": "chuông báo thức",
+      "example": "Set an alarm for six tomorrow.",
+      "exampleTranslation": "Hãy đặt chuông báo thức lúc sáu giờ sáng mai."
+    },
+    {
+      "wordId": "tidy",
+      "meaningId": "tidy-clean",
+      "spelling": "tidy",
+      "partOfSpeech": "verb",
+      "cefr": "A2",
+      "topicIds": [
+        "daily"
+      ],
+      "text": "dọn cho gọn",
+      "example": "We tidy the kitchen after dinner.",
+      "exampleTranslation": "Chúng tôi dọn bếp sau bữa tối."
+    },
+    {
+      "wordId": "ticket",
+      "meaningId": "ticket-travel",
+      "spelling": "ticket",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "vé",
+      "example": "I bought a ticket to Hue.",
+      "exampleTranslation": "Tôi đã mua vé đi Huế."
+    },
+    {
+      "wordId": "hotel",
+      "meaningId": "hotel-accommodation",
+      "spelling": "hotel",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "khách sạn",
+      "example": "Our hotel is near the station.",
+      "exampleTranslation": "Khách sạn của chúng tôi ở gần ga."
+    },
+    {
+      "wordId": "bus-stop",
+      "meaningId": "bus-stop-transport",
+      "spelling": "bus stop",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "travel",
+        "daily"
+      ],
+      "text": "điểm dừng xe buýt",
+      "example": "Meet me at the bus stop.",
+      "exampleTranslation": "Hãy gặp tôi ở điểm dừng xe buýt."
+    },
+    {
+      "wordId": "airport",
+      "meaningId": "airport-travel",
+      "spelling": "airport",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "sân bay",
+      "example": "The airport is outside the city.",
+      "exampleTranslation": "Sân bay nằm ngoài thành phố."
+    },
+    {
+      "wordId": "map",
+      "meaningId": "map-navigation",
+      "spelling": "map",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "travel",
+        "camping"
+      ],
+      "text": "bản đồ",
+      "example": "Can you find the river on the map?",
+      "exampleTranslation": "Bạn có tìm thấy con sông trên bản đồ không?"
+    },
+    {
+      "wordId": "passport",
+      "meaningId": "passport-document",
+      "spelling": "passport",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "hộ chiếu",
+      "example": "Keep your passport in your bag.",
+      "exampleTranslation": "Hãy để hộ chiếu trong túi của bạn."
+    },
+    {
+      "wordId": "check-in",
+      "meaningId": "check-in-hotel",
+      "spelling": "check in",
+      "partOfSpeech": "phrasal_verb",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "làm thủ tục nhận phòng",
+      "example": "We can check in after two.",
+      "exampleTranslation": "Chúng tôi có thể nhận phòng sau hai giờ."
+    },
+    {
+      "wordId": "luggage",
+      "meaningId": "luggage-travel",
+      "spelling": "luggage",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "hành lý",
+      "example": "We left our luggage at the hotel.",
+      "exampleTranslation": "Chúng tôi để hành lý ở khách sạn."
+    },
+    {
+      "wordId": "delay",
+      "meaningId": "delay-travel",
+      "spelling": "delay",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "sự chậm trễ",
+      "example": "The train had a thirty-minute delay.",
+      "exampleTranslation": "Tàu bị chậm ba mươi phút."
+    },
+    {
+      "wordId": "reservation",
+      "meaningId": "reservation-booking",
+      "spelling": "reservation",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "travel",
+        "food"
+      ],
+      "text": "chỗ đặt trước",
+      "example": "Do we need a reservation for this restaurant?",
+      "exampleTranslation": "Chúng ta có cần đặt chỗ ở nhà hàng này không?"
+    },
+    {
+      "wordId": "destination",
+      "meaningId": "destination-travel",
+      "spelling": "destination",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "điểm đến",
+      "example": "Da Nang is our final destination.",
+      "exampleTranslation": "Đà Nẵng là điểm đến cuối cùng của chúng tôi."
+    },
+    {
+      "wordId": "board",
+      "meaningId": "board-transport",
+      "spelling": "board",
+      "partOfSpeech": "verb",
+      "cefr": "B1",
+      "topicIds": [
+        "travel"
+      ],
+      "text": "lên tàu, xe hoặc máy bay",
+      "example": "Please board the ferry through the front gate.",
+      "exampleTranslation": "Vui lòng lên phà qua cổng phía trước."
+    },
+    {
+      "wordId": "board",
+      "meaningId": "board-wood",
+      "spelling": "board",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "text": "tấm ván",
+      "example": "We put a wooden board across the muddy path.",
+      "exampleTranslation": "Chúng tôi đặt một tấm ván ngang lối đi lầy lội."
+    },
+    {
+      "wordId": "tent",
+      "meaningId": "tent-shelter",
+      "spelling": "tent",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "text": "lều",
+      "example": "We put our tent under a tree.",
+      "exampleTranslation": "Chúng tôi dựng lều dưới một gốc cây."
+    },
+    {
+      "wordId": "campfire",
+      "meaningId": "campfire-outdoors",
+      "spelling": "campfire",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "camping"
+      ],
+      "text": "lửa trại",
+      "example": "We sat by the campfire after dark.",
+      "exampleTranslation": "Chúng tôi ngồi bên lửa trại sau khi trời tối."
+    },
+    {
+      "wordId": "campsite",
+      "meaningId": "campsite-outdoors",
+      "spelling": "campsite",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "text": "khu cắm trại",
+      "example": "There is a small campsite by the lake.",
+      "exampleTranslation": "Có một khu cắm trại nhỏ bên hồ."
+    },
+    {
+      "wordId": "trail",
+      "meaningId": "trail-path",
+      "spelling": "trail",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "text": "đường mòn",
+      "example": "Follow the trail until you see a bridge.",
+      "exampleTranslation": "Hãy đi theo đường mòn đến khi thấy một cây cầu."
+    },
+    {
+      "wordId": "backpack",
+      "meaningId": "backpack-bag",
+      "spelling": "backpack",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "travel"
+      ],
+      "text": "ba lô",
+      "example": "My backpack is full of clothes.",
+      "exampleTranslation": "Ba lô của tôi đầy quần áo."
+    },
+    {
+      "wordId": "flashlight",
+      "meaningId": "flashlight-light",
+      "spelling": "flashlight",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "text": "đèn pin",
+      "example": "Use a flashlight to find your shoes in the tent.",
+      "exampleTranslation": "Hãy dùng đèn pin để tìm giày trong lều."
+    },
+    {
+      "wordId": "sleeping-bag",
+      "meaningId": "sleeping-bag-bed",
+      "spelling": "sleeping bag",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping"
+      ],
+      "text": "túi ngủ",
+      "example": "This sleeping bag keeps me warm at night.",
+      "exampleTranslation": "Túi ngủ này giữ ấm cho tôi vào ban đêm."
+    },
+    {
+      "wordId": "bottle",
+      "meaningId": "bottle-container",
+      "spelling": "bottle",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "food",
+        "daily"
+      ],
+      "text": "chai",
+      "example": "Fill your bottle before we leave.",
+      "exampleTranslation": "Hãy đổ đầy chai nước trước khi chúng ta đi."
+    },
+    {
+      "wordId": "walk",
+      "meaningId": "walk-on-foot",
+      "spelling": "walk",
+      "partOfSpeech": "verb",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "daily"
+      ],
+      "text": "đi bộ",
+      "example": "We walk to the lake every morning.",
+      "exampleTranslation": "Sáng nào chúng tôi cũng đi bộ ra hồ."
+    },
+    {
+      "wordId": "raincoat",
+      "meaningId": "raincoat-clothing",
+      "spelling": "raincoat",
+      "partOfSpeech": "noun",
+      "cefr": "A2",
+      "topicIds": [
+        "camping",
+        "daily"
+      ],
+      "text": "áo mưa",
+      "example": "Take a raincoat if you walk into the hills.",
+      "exampleTranslation": "Hãy mang áo mưa nếu bạn đi bộ lên đồi."
+    },
+    {
+      "wordId": "shelter",
+      "meaningId": "shelter-protection",
+      "spelling": "shelter",
+      "partOfSpeech": "noun",
+      "cefr": "B1",
+      "topicIds": [
+        "camping"
+      ],
+      "text": "chỗ trú",
+      "example": "We found shelter from the rain under a large rock.",
+      "exampleTranslation": "Chúng tôi tìm được chỗ trú mưa dưới một tảng đá lớn."
+    },
+    {
+      "wordId": "weather",
+      "meaningId": "weather-conditions",
+      "spelling": "weather",
+      "partOfSpeech": "noun",
+      "cefr": "A1",
+      "topicIds": [
+        "camping",
+        "travel",
+        "daily"
+      ],
+      "text": "thời tiết",
+      "example": "Check the weather before you go camping.",
+      "exampleTranslation": "Hãy xem thời tiết trước khi đi cắm trại."
+    }
+  ]
+}
