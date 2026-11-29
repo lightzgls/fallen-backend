@@ -33,6 +33,9 @@ import {
 
 export const survivalSkills = ["BASIC", "FIRE", "GUARD", "MEND"] as const;
 export type SurvivalSkill = (typeof survivalSkills)[number];
+const bossChainTarget = 3;
+const bossChainXp = 75;
+const bossChainLeaves = 1;
 
 type SurvivalStatus = "ACTIVE" | "WON" | "LOST" | "STOPPED" | "REVIEWED";
 interface SurvivalAttempt {
@@ -510,12 +513,11 @@ export function answerSurvivalQuestion(
     !reviewing && correct && turn.enemy === 3 ? bossStreak(session) + 1 : 0;
   const bossBonus =
     (session.challengeMode || session.skill) &&
-    !reviewing &&
-    correct &&
-    bossCombo === 3
-      ? 75
+    session.bossMastered !== true &&
+    bossCombo === bossChainTarget
+      ? bossChainXp
       : 0;
-  const bossMastered = session.bossMastered === true || bossCombo === 3;
+  const bossMastered = session.bossMastered === true || bossBonus > 0;
   const rules = session.combat?.rulesVersion;
   const { total } = combatBalance(rules);
   const won = !reviewing && turn.units === total;
@@ -567,7 +569,9 @@ export function answerSurvivalQuestion(
           },
         }
       : {}),
-    ...(won && session.skill ? { earnedLeaves: bossMastered ? 2 : 1 } : {}),
+    ...(won && session.skill
+      ? { earnedLeaves: 1 + (bossMastered ? bossChainLeaves : 0) }
+      : {}),
     ...(exhausted ? { endReason: "QUESTION_LIMIT" } : {}),
     bestStreak: Math.max(session.bestStreak, streak),
     xp:
@@ -654,6 +658,13 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     units,
     session.combat?.rulesVersion,
   );
+  const bossCombo =
+    (session.challengeMode || session.skill) && !session.reviewOf
+      ? bossStreak(session)
+      : null;
+  const move = session.combat
+    ? monsterMove(round, remaining, session.attempts.length, session.combat)
+    : undefined;
   const seen = seenWords(session);
   return {
     id: session.id,
@@ -668,10 +679,18 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
     streak: session.streak,
     correct: session.correct,
     bestStreak: session.bestStreak,
-    bossCombo:
-      (session.challengeMode || session.skill) && !session.reviewOf
-        ? bossStreak(session)
-        : null,
+    bossCombo,
+    ...(round === 3 && bossCombo !== null
+      ? {
+          bossChallenge: {
+            progress: Math.min(bossCombo, bossChainTarget),
+            target: bossChainTarget,
+            earned: session.bossMastered === true,
+            rewardXp: bossChainXp,
+            rewardLeaves: session.skill ? bossChainLeaves : 0,
+          },
+        }
+      : {}),
     incorrect: session.attempts.length - session.correct,
     practiced: new Set(session.attempts.map((attempt) => attempt.wordId)).size,
     seenCount: seen.size,
@@ -690,7 +709,7 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
         }
       : {}),
     ...(session.endReason ? { endReason: session.endReason } : {}),
-    ...(round === 3 && !session.reviewOf
+    ...(round === 3 && !session.reviewOf && !completed
       ? { bossPhase: bossPhase(remaining, session.combat?.rulesVersion) }
       : {}),
     ...(session.campaign
@@ -708,19 +727,21 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
           },
         }
       : {}),
-    ...(session.combat && !session.reviewOf
+    ...(session.combat && move && !session.reviewOf
       ? {
           combat: {
             ...session.combat,
             guardCost,
             skillCost,
             maxEnergy: maxSurvivalEnergy,
-            ...monsterMove(
-              round,
-              remaining,
-              session.attempts.length,
-              session.combat,
-            ),
+            ...(completed
+              ? {
+                  intent: move.intent,
+                  heartLoss: 0,
+                  energyLoss: 0,
+                  absorbsBonus: false,
+                }
+              : move),
           },
         }
       : {}),
