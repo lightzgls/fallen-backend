@@ -10,6 +10,7 @@ import {
 } from "../../functions/src/domain/survival.js";
 import {
   eligibleSurvivalWords,
+  supportsChallenge,
   survivalWords,
 } from "../../functions/src/domain/survival-questions.js";
 import type { SourceWord } from "../../functions/src/domain/dictionary/source.js";
@@ -584,10 +585,15 @@ describe("Vocabulary Survival", () => {
         case "LISTEN":
           expect(view.prompt).toBe("");
           expect(view.audioText).toBe("ticket");
+          expect(view.clue).toBe("nghĩa 4");
           break;
         case "SPELLING":
           expect(view.options).toEqual([]);
           expect(view.letters?.join("")).not.toBe(target.spelling);
+          expect(view.prompt.toLowerCase()).not.toContain(target.spelling);
+          expect(() =>
+            answerSurvivalQuestion(session, question.id, ""),
+          ).toThrow("VALIDATION_FAILED");
           expect(() => answerSurvivalQuestion(session, question.id, 0)).toThrow(
             "VALIDATION_FAILED",
           );
@@ -622,6 +628,43 @@ describe("Vocabulary Survival", () => {
     ]);
     expect(session.status).toBe("WON");
     expect(bonus).toBe(75);
+  });
+
+  it("keeps answers out of spelling hints and listening fallback text in old sessions", () => {
+    const session = game();
+    const question = session.question!;
+    const target = session.bank.find((word) => word.id === question.wordId)!;
+    const unsafe = {
+      ...target,
+      spelling: "depart",
+      meaning: "khởi hành (DEPART)",
+      listen: true,
+    };
+    expect(supportsChallenge(unsafe, "SPELLING")).toBe(false);
+    expect(supportsChallenge(unsafe, "LISTEN")).toBe(false);
+    const bank = session.bank.map((word) =>
+      word.id === unsafe.id ? unsafe : word,
+    );
+    const spelling = survivalView({
+      ...session,
+      bank,
+      question: {
+        ...question,
+        challenge: "SPELLING",
+        letters: ["a", "d", "e", "p", "r", "t"],
+      },
+    }).question!;
+    expect(spelling.prompt).toBe("Ghép theo các ký tự cho sẵn");
+    expect(spelling).not.toHaveProperty("audioText");
+    expect(spelling.options).toEqual([]);
+    const listening = survivalView({
+      ...session,
+      bank,
+      question: { ...question, challenge: "LISTEN" },
+    }).question!;
+    expect(listening.prompt).toBe("");
+    expect(listening).not.toHaveProperty("clue");
+    expect(listening.audioText).toBe("depart");
   });
 
   it("counts activity on UTC+7 days without increasing remembered words", () => {

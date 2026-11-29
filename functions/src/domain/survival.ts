@@ -1,6 +1,7 @@
 import type { Source } from "./values.js";
 import {
   makeSurvivalQuestion,
+  safeWordHint,
   survivalLabel,
   survivalChallenge,
   supportsChallenge,
@@ -596,6 +597,7 @@ export function answerSurvivalQuestion(
 export function survivalView(session: SurvivalSession, leaves = 0) {
   const question = session.question;
   const target = question && wordFor(session, question.wordId);
+  const hint = question?.challenge && target ? safeWordHint(target) : undefined;
   const completed = session.status !== "ACTIVE";
   const missed = completed
     ? pendingReview(session).map(({ wordId }) => wordResult(session, wordId))
@@ -694,7 +696,10 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
         ...(question.challenge === "LISTEN"
           ? { audioText: target.spelling }
           : {}),
-        ...(question.challenge === "BLANK" ? { clue: target.meaning } : {}),
+        ...(hint &&
+        (question.challenge === "BLANK" || question.challenge === "LISTEN")
+          ? { clue: hint }
+          : {}),
         prompt:
           question.challenge === "BLANK"
             ? target.blank
@@ -703,7 +708,7 @@ export function survivalView(session: SurvivalSession, leaves = 0) {
               : question.challenge === "LISTEN"
                 ? ""
                 : question.challenge === "SPELLING"
-                  ? target.meaning
+                  ? (hint ?? "Ghép theo các ký tự cho sẵn")
                   : survivalLabel(
                       target,
                       question.direction === "MEANING" ? "WORD" : "MEANING",

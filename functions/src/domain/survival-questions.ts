@@ -98,6 +98,19 @@ function spellingTiles(word: string) {
   return rotated.join("") !== text ? rotated : null;
 }
 
+export function safeWordHint(word: SurvivalWord): string | undefined {
+  const tokens = (value: string) =>
+    value
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu)
+      ?.join(" ") ?? "";
+  const answer = tokens(word.spelling);
+  return answer && !` ${tokens(word.meaning)} `.includes(` ${answer} `)
+    ? word.meaning
+    : undefined;
+}
+
 export function survivalChallenge(
   question: SurvivalQuestion,
   word: SurvivalWord,
@@ -105,6 +118,7 @@ export function survivalChallenge(
   bank: SurvivalWord[],
 ): SurvivalQuestion | undefined {
   if (kind === "BLANK" && word.blank) return { ...question, challenge: kind };
+  if ((kind === "LISTEN" || kind === "SPELLING") && !safeWordHint(word)) return;
   if (kind === "LISTEN" && word.listen) return { ...question, challenge: kind };
   if (kind === "SPELLING") {
     const letters = spellingTiles(word.spelling);
@@ -136,9 +150,9 @@ export function supportsChallenge(word: SurvivalWord, kind: SurvivalChallenge) {
     case "BLANK":
       return Boolean(word.blank);
     case "LISTEN":
-      return word.listen === true;
+      return word.listen === true && !!safeWordHint(word);
     case "SPELLING":
-      return /^[a-z]{3,12}$/i.test(word.spelling);
+      return !!spellingTiles(word.spelling) && !!safeWordHint(word);
     case "SYNONYM":
       return Boolean(word.synonyms?.length);
   }
