@@ -88,6 +88,10 @@ export interface SurvivalWriter
     SurvivalReader,
     Pick<LearningContext, "day" | "summary" | "saveDay" | "saveSummary"> {
   save(session: SurvivalSession): void;
+  saveEncounter(
+    word: { wordId: string; senseId: string },
+    correct?: boolean,
+  ): void;
   saveLeaves(leaves: number): void;
   saveUnlockedStage?(source: Source, stage: number): void;
   saveLatestSession?(id: string): void;

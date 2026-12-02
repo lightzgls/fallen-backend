@@ -231,6 +231,8 @@ export function createSurvivalService(store: SurvivalStore) {
         }
         const earned = session.earnedLeaves ?? 0;
         if (earned > 0) writer.saveLeaves(leaves + earned);
+        for (const { wordId, senseId, correct } of update.encounters)
+          writer.saveEncounter({ wordId, senseId }, correct);
         writer.save(session);
         return {
           game: survivalView(session, leaves + earned),

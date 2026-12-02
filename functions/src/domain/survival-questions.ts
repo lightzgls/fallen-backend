@@ -4,6 +4,7 @@ import { hash } from "../shared/values.js";
 
 export interface SurvivalWord {
   id: string;
+  senseId?: string;
   spelling: string;
   meaning: string;
   spellings: string[];
@@ -61,6 +62,7 @@ export function survivalWords(
     return [
       {
         id: wordId,
+        ...(typeof sense.id === "string" && { senseId: sense.id }),
         spelling,
         meaning: meaning.trim(),
         spellings: labels([

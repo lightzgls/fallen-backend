@@ -11,24 +11,37 @@ import { createLearningReads } from "../learning/reads.js";
 import { createLearningWrites } from "../learning/writes.js";
 import { resolveRelease } from "../dictionary/word-reader.js";
 import { hash } from "../../shared/values.js";
+import { recordVocabularyEncounter } from "../learning/vocabulary-encounters.js";
 
-async function synonyms(words: SourceWord[], tx?: Transaction) {
+export async function survivalSynonyms(
+  words: SourceWord[],
+  tx?: Transaction,
+  releaseId?: string,
+  senseKey?: (wordId: string, senseId?: string) => string,
+) {
   const pairs = new Map<string, string[]>();
   if (words.length === 0) return pairs;
-  const known = new Map(words.map((word) => [word.wordId, word]));
-  const release = await resolveRelease(undefined, tx);
-  const collection = db.collection(
-    `dictionaryReleases/${release.id}/connections`,
+  const candidateKey = senseKey ?? ((wordId: string) => wordId);
+  const known = new Map(
+    words.map((word) => [
+      candidateKey(word.wordId, word.entry?.focusMeaningId),
+      word,
+    ]),
   );
-  for (let index = 0; index < words.length; index += 30) {
-    const ids = words.slice(index, index + 30).map((word) => word.wordId);
+  const wordIds = [...new Set(words.map((word) => word.wordId))];
+  const release = releaseId ?? (await resolveRelease(undefined, tx)).id;
+  const collection = db.collection(`dictionaryReleases/${release}/connections`);
+  for (let index = 0; index < wordIds.length; index += 30) {
+    const ids = wordIds.slice(index, index + 30);
     const query = collection.where("sourceWordId", "in", ids);
     const rows = await (tx ? tx.get(query) : query.get());
     for (const row of rows.docs) {
       const link = row.data();
       if (link.type !== "SYNONYM" || link.active !== true) continue;
-      const source = known.get(link.sourceWordId);
-      const target = known.get(link.targetWordId);
+      const sourceKey = candidateKey(link.sourceWordId, link.sourceMeaningId);
+      const targetKey = candidateKey(link.targetWordId, link.targetMeaningId);
+      const source = known.get(sourceKey);
+      const target = known.get(targetKey);
       if (!source || !target || source.wordId === target.wordId) continue;
       if (
         source.wordVersion !== link.sourceWordVersion ||
@@ -45,9 +58,10 @@ async function synonyms(words: SourceWord[], tx?: Transaction) {
         target.entry.focusMeaningId !== link.targetMeaningId
       )
         continue;
-      const matches = pairs.get(source.wordId) ?? [];
-      if (matches.length < 8 && !matches.includes(target.wordId)) {
-        pairs.set(source.wordId, [...matches, target.wordId]);
+      const matches = pairs.get(sourceKey) ?? [];
+      if ((senseKey || matches.length < 8) && !matches.includes(targetKey)) {
+        matches.push(targetKey);
+        pairs.set(sourceKey, matches);
       }
     }
   }
@@ -89,7 +103,7 @@ function latestRef(actor: Actor) {
 function reader(actor: Actor, tx?: Transaction) {
   return {
     ...createLearningReads(actor, tx),
-    synonyms: (words: SourceWord[]) => synonyms(words, tx),
+    synonyms: (words: SourceWord[]) => survivalSynonyms(words, tx),
     listenable: (wordIds: string[]) => listenable(wordIds, tx),
     async session(id: string) {
       const ref = survivalRef(actor, id);
@@ -127,6 +141,15 @@ export const firebaseSurvivalStore: SurvivalStore = {
           ...createLearningWrites(actor, tx),
           save(session) {
             tx.set(survivalRef(actor, session.id), session);
+          },
+          saveEncounter(encounter, correct) {
+            recordVocabularyEncounter(
+              actor,
+              tx,
+              encounter,
+              "SURVIVAL",
+              correct,
+            );
           },
           saveLeaves(leaves) {
             tx.set(chestRef(actor), { leaves });

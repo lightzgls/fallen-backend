@@ -91,6 +91,7 @@ export async function readRatingState(
     summary = await ctx.summary();
   return {
     study,
+    item,
     currentMemory,
     membership,
     plan,

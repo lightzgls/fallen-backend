@@ -293,6 +293,11 @@
       "indexes": []
     },
     {
+      "collectionGroup": "survivalV4LookupPages",
+      "fieldPath": "wordIds",
+      "indexes": []
+    },
+    {
       "collectionGroup": "accountDeletionJobs",
       "fieldPath": "expiresAt",
       "ttl": true,

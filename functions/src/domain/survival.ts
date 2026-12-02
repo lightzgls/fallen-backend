@@ -666,8 +666,23 @@ export function answerSurvivalQuestion(
     question: null,
   };
   if (next.status === "ACTIVE") next.question = nextQuestion(next);
+  const encountered =
+    solution.id === question.wordId
+      ? [solution]
+      : [wordFor(session, question.wordId), solution];
   return {
     session: next,
+    encounters: encountered.flatMap(({ id, senseId }) =>
+      senseId
+        ? [
+            {
+              wordId: id,
+              senseId,
+              correct: id === question.wordId ? correct : undefined,
+            },
+          ]
+        : [],
+    ),
     feedback: {
       correct,
       correctIndex: question.challenge === "SPELLING" ? -1 : choiceIndex,

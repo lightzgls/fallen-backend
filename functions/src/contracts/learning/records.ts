@@ -36,6 +36,7 @@ export const itemRecord = z
     wordId: z.string(),
     wordVersion: z.number(),
     position: z.number(),
+    focusMeaningId: z.string().optional(),
     cycleId: z.string().optional(),
     planVersion: z.number().optional(),
     membershipVersion: z.number().optional(),

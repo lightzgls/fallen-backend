@@ -127,6 +127,7 @@ describe("Vocabulary Survival", () => {
       summary: async () => undefined,
       saveDay: () => {},
       saveSummary: () => {},
+      saveEncounter: () => {},
       saveLeaves: () => {},
       save: (value) => {
         sessions.set(value.id, value);
@@ -220,6 +221,7 @@ describe("Vocabulary Survival", () => {
       summary: async () => undefined,
       saveDay: () => {},
       saveSummary: () => {},
+      saveEncounter: () => {},
       saveLeaves: () => {},
       save: (value) => {
         session = value;
@@ -805,6 +807,7 @@ describe("Vocabulary Survival", () => {
         savedDay = day.dayKey;
       },
       saveSummary: () => {},
+      saveEncounter: () => {},
       saveLeaves: () => {},
       save: (value) => {
         session = value;

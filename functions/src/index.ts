@@ -56,6 +56,18 @@ export {
   useSurvivalLeaf,
 } from "./routes/survival.js";
 export {
+  startSurvivalV4,
+  getSurvivalV4,
+  getSurvivalV4Summary,
+  beginSurvivalV4Encounter,
+  chooseSurvivalV4Upgrade,
+  rerollSurvivalV4Draft,
+  chooseSurvivalV4Rest,
+  chooseSurvivalV4Action,
+  answerSurvivalV4,
+  fallbackSurvivalV4Listening,
+} from "./routes/survival-v4.js";
+export {
   createDeck,
   openDraft,
   getDraft,
