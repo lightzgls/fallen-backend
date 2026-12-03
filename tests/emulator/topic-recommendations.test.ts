@@ -113,6 +113,23 @@ describe("topic recommendations", () => {
     expect(intermediate.items[0]).toMatchObject({ cefr: "B1", wordVersion: 3 });
   });
 
+  it("continues a guest lesson with unseen meanings at the same level", async () => {
+    const input = {
+      topicId: "food",
+      cefrLevel: "A1",
+      interestTopicIds: ["food"],
+    };
+    const first = await recommend(input);
+    const seen = first.items.map((item: Data) => item.meaningId);
+    const next = await recommend({ ...input, excludeMeaningIds: seen });
+    expect(next.items.length).toBeGreaterThan(0);
+    expect(
+      next.items.every(
+        (item: Data) => item.cefr === "A1" && !seen.includes(item.meaningId),
+      ),
+    ).toBe(true);
+  });
+
   it("replenishes both topics after coffee and leaves another account unchanged", async () => {
     const affectedTopicIds = ["daily", "food"];
     const getLists = (actor = learner) =>

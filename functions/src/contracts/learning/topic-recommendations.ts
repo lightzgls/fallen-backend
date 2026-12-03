@@ -9,6 +9,7 @@ export const topicListSchema = z.strictObject({
 });
 export const topicRecommendationSchema = topicListSchema.extend({
   topicId: identifier,
+  excludeMeaningIds: z.array(identifier).default([]),
   cefrLevel: cefrLevelSchema.default("A1"),
 });
 

@@ -90,7 +90,7 @@ export async function getTopicRecommendations(
   const ordered = orderTopicSuggestions(
     candidates,
     difficulty,
-    new Set(state?.meanings.keys()),
+    new Set([...(state?.meanings.keys() ?? []), ...input.excludeMeaningIds]),
     progress?.newMeaningCount ?? 0,
     maxItems,
   );

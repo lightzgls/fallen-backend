@@ -87,6 +87,8 @@ Soát mẫu kết quả tiếng Việt ở A2 cho thấy hai nguyên nhân làm 
 
 `cefrLevel` mặc định là `A1`. `interestTopicIds` mặc định là `[]`. Android gửi sở thích và mức hiện có trong hồ sơ, còn backend dùng danh mục và điểm E5 để xếp hạng. Hai API đọc nội dung công khai, dùng được cho chế độ khách và vẫn qua lớp App Check của dự án trên môi trường thật.
 
+Trong phiên flashcard, Android có thể gửi thêm danh sách mã nghĩa đã đưa vào phiên qua `excludeMeaningIds` để lấy thẻ tiếp theo, kể cả ở chế độ khách.
+
 Mỗi phần tử trong `items` có `wordId`, `wordVersion`, `meaningId`, `cefr`, `spelling`, trường `phonetic` nếu có, và đối tượng `meaning` có `id`, `partOfSpeech`, `text`, ví dụ và ảnh nếu có. `meaningId` xác định đúng nghĩa trong phiên bản từ điển của từ đó. Khi bấm **Học ngay**, Android dùng lại các mục đang hiển thị cùng `releaseId` để mở và lưu bài. Kết quả có thể ngắn hơn 10 mục nếu kho không đủ từ phù hợp.
 
 Backend lọc chủ đề và độ khó trước. Trong cùng mức độ khó, điểm xếp hạng dùng 60% độ liên quan với chủ đề đang mở và 40% độ liên quan cao nhất với các chủ đề yêu thích khác. Khi người dùng bỏ qua sở thích, điểm của chủ đề đang mở quyết định thứ tự trong cùng mức độ khó. Phiên bản từ được đọc theo `releaseId` bằng lô Firestore. API trả `RELEASE_UNAVAILABLE` khi bản phát hành tương ứng chưa công khai.
