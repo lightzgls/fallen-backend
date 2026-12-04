@@ -10,7 +10,28 @@ export const topicListSchema = z.strictObject({
 export const topicRecommendationSchema = topicListSchema.extend({
   topicId: identifier,
   excludeMeaningIds: z.array(identifier).default([]),
+  collectSuggestions: z.boolean().default(false),
+  previouslyShownMeaningIds: z.array(identifier).max(10).default([]),
   cefrLevel: cefrLevelSchema.default("A1"),
+});
+
+export const topicCollectionSchema = z.strictObject({
+  topicId: identifier,
+  after: z.number().int().nonnegative().default(0),
+});
+
+const offlineTopicSchema = z.strictObject({
+  topicId: identifier,
+  cefrLevel: cefrLevelSchema.default("A1"),
+});
+
+export const offlineTopicPackSchema = offlineTopicSchema.extend({
+  includeHarder: z.boolean().default(false),
+});
+
+export const syncOfflineTopicSchema = offlineTopicSchema.extend({
+  releaseId: identifier,
+  meaningIds: z.array(identifier).min(1).max(30),
 });
 
 export type TopicRecommendationInput = z.output<

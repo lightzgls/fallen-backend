@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { topicRecommendationHandlers } from "../../functions/src/routes/topic-recommendations.js";
+import { collectTopicWords } from "../../functions/src/infrastructure/learning/topic-collection.js";
 import catalog from "../../functions/src/services/learning/topic-catalog.json" with { type: "json" };
 import { db, type Data } from "../../functions/src/shared/core.js";
 import seed from "../../tools/personalization/seed.json" with { type: "json" };
 import additions from "../../tools/personalization/adaptation-additions.json" with { type: "json" };
+import { publishDictionaryManifest } from "../../tools/dictionary/publish.js";
 import {
   businessCode,
   learner,
@@ -15,6 +17,19 @@ import {
 const releaseId = catalog.releaseId;
 const recommend = async (input: unknown, actor = publicActor) =>
   (await topicRecommendationHandlers.recommend(actor, input)) as Data;
+async function callTopicEndpoint(name: string, data: Data) {
+  const response = await fetch(
+    `${process.env.SES_TEST_FUNCTIONS_ORIGIN}/demo-fallen/asia-southeast1/${name}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data }),
+    },
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as Data;
+}
+
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString();
 
@@ -61,25 +76,15 @@ describe("topic recommendations", () => {
   it.skipIf(!process.env.SES_TEST_FUNCTIONS_ORIGIN)(
     "serves public Firebase callable payloads over HTTP",
     async () => {
-      const base = process.env.SES_TEST_FUNCTIONS_ORIGIN;
-      const call = async (name: string, data: Data) => {
-        const response = await fetch(
-          `${base}/demo-fallen/asia-southeast1/${name}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ data }),
-          },
-        );
-        expect(response.status).toBe(200);
-        return (await response.json()) as Data;
-      };
-      const list = await call("getLearningTopics", {});
+      const list = await callTopicEndpoint("getLearningTopics", {});
       expect(list.result.items).toHaveLength(4);
-      const result = await call("getLearningTopicRecommendations", {
-        topicId: "food",
-        cefrLevel: "A1",
-      });
+      const result = await callTopicEndpoint(
+        "getLearningTopicRecommendations",
+        {
+          topicId: "food",
+          cefrLevel: "A1",
+        },
+      );
       expect(result.result).toMatchObject({
         releaseId,
         topicId: "food",
@@ -92,6 +97,188 @@ describe("topic recommendations", () => {
       });
     },
   );
+
+  it("uses newly published topics across recommendations, packs, collections and study", async () => {
+    const garden = { id: "garden-regression", title: "Làm vườn" };
+    const space = { id: "space-regression", title: "Vũ trụ" };
+    const words = [
+      "watering can",
+      "seedling tray",
+      "compost aeration",
+      "orbital debris",
+    ].map((spelling, index) => ({
+      wordId: `published-word-${index}`,
+      version: 1,
+      spelling,
+      otherSpellings: [],
+      meanings: [
+        {
+          id: `published-meaning-${index}`,
+          text: spelling,
+          partOfSpeech: "noun",
+        },
+      ],
+      active: true,
+      dictionaryRefs: [
+        {
+          sourceId: "topic-test-source",
+          sourceEntryId: String(index),
+          sourceVersion: "1",
+        },
+      ],
+    }));
+    const candidates = words.map(({ wordId, meanings }, index) => ({
+      wordId,
+      meaningId: meanings[0].id,
+      cefr: ["A1", "A2", "B1", "B1"][index],
+      topicIds: [index < 3 ? garden.id : space.id],
+    }));
+    const dictionary = {
+      sources: [
+        {
+          sourceId: "topic-test-source",
+          name: "Test fixture",
+          version: "1",
+          license: "Original test data",
+          redistributionAllowed: true,
+        },
+      ],
+      words,
+      connections: [],
+    };
+    const published = "topic-test-with-catalog";
+    await expect(
+      publishDictionaryManifest(
+        {
+          ...dictionary,
+          releaseId: "topic-test-invalid",
+          learningCatalog: {
+            topics: [garden],
+            candidates: [candidates[3]],
+          },
+        },
+        0,
+        "invalid-topic-publication",
+      ),
+    ).rejects.toMatchObject({
+      details: { code: "VALIDATION_FAILED" },
+    });
+    await publishDictionaryManifest(
+      {
+        ...dictionary,
+        releaseId: published,
+        learningCatalog: { topics: [garden, space], candidates },
+      },
+      0,
+      "publish-new-topics",
+    );
+    expect(
+      await topicRecommendationHandlers.list(learner, {
+        interestTopicIds: [space.id, "obsolete-topic"],
+        useLearningProgress: true,
+      }),
+    ).toEqual({ items: [space, garden] });
+
+    const getPack = (topicId: string, includeHarder: boolean) =>
+      topicRecommendationHandlers.offlinePack(publicActor, {
+        topicId,
+        includeHarder,
+      }) as Promise<Data>;
+    expect(
+      (await getPack(garden.id, false)).items.map((item: Data) => item.cefr),
+    ).toEqual(["A1"]);
+    expect(
+      (await getPack(garden.id, true)).items.map((item: Data) => item.cefr),
+    ).toEqual(["A1", "A2", "B1"]);
+    expect(
+      (await getPack(space.id, true)).items.map((item: Data) => item.meaningId),
+    ).toEqual([candidates[3].meaningId]);
+
+    if (process.env.SES_TEST_FUNCTIONS_ORIGIN) {
+      expect((await callTopicEndpoint("getLearningTopics", {})).result).toEqual(
+        { items: [garden, space] },
+      );
+      expect(
+        (
+          await callTopicEndpoint("getOfflineTopicPack", {
+            topicId: space.id,
+            includeHarder: true,
+          })
+        ).result,
+      ).toMatchObject({
+        releaseId: published,
+        items: [{ meaningId: candidates[3].meaningId, cefr: "B1" }],
+      });
+    }
+
+    const result = await recommend(
+      {
+        topicId: garden.id,
+        cefrLevel: "A2",
+        interestTopicIds: [space.id],
+        collectSuggestions: true,
+      },
+      learner,
+    );
+    expect(result.releaseId).toBe(published);
+    expect(result.items.map((item: Data) => item.meaningId)).toEqual([
+      candidates[1].meaningId,
+      candidates[0].meaningId,
+    ]);
+
+    const sync = (meaningId: string) =>
+      topicRecommendationHandlers.syncOffline(learner, {
+        topicId: garden.id,
+        releaseId: published,
+        meaningIds: [meaningId],
+      });
+    await expect(sync(candidates[3].meaningId)).rejects.toMatchObject({
+      details: { code: "VALIDATION_FAILED" },
+    });
+
+    // Dictionary-only publication retires the release but keeps its topic catalog.
+    await publishDictionaryManifest(
+      {
+        ...dictionary,
+        releaseId: "topic-test-dictionary-only",
+      },
+      1,
+      "publish-without-topic-edits",
+    );
+    expect(await topicRecommendationHandlers.list(learner, {})).toEqual({
+      items: [garden, space],
+    });
+    expect((await getPack(garden.id, true)).releaseId).toBe(published);
+
+    await sync(candidates[2].meaningId);
+    expect(
+      await topicRecommendationHandlers.record(learner, {
+        commandId: "learn-new-topic",
+        releaseId: published,
+        topicId: garden.id,
+        attempts: [
+          {
+            meaningId: candidates[2].meaningId,
+            occurredAt: daysAgo(1),
+            outcome: "LEARNED",
+          },
+        ],
+      }),
+    ).toEqual({ learned: 1, reviews: 0, affectedTopicIds: [garden.id] });
+    const collection = (await topicRecommendationHandlers.collection(learner, {
+      topicId: garden.id,
+    })) as Data;
+    expect(collection.items.map((item: Data) => item.meaningId)).toEqual([
+      candidates[1].meaningId,
+      candidates[0].meaningId,
+      candidates[2].meaningId,
+    ]);
+    expect(
+      await topicRecommendationHandlers.collection(otherLearner, {
+        topicId: garden.id,
+      }),
+    ).toMatchObject({ items: [] });
+  });
 
   it("lists every preset topic and returns different difficulty for the same topic", async () => {
     const list = await topicRecommendationHandlers.list(publicActor, {});
@@ -128,6 +315,88 @@ describe("topic recommendations", () => {
         (item: Data) => item.cefr === "A1" && !seen.includes(item.meaningId),
       ),
     ).toBe(true);
+  });
+
+  it("keeps collected meanings in order across refreshes, study and overlapping requests", async () => {
+    const food = {
+      topicId: "food",
+      cefrLevel: "A1",
+      useLearningProgress: true,
+      collectSuggestions: true,
+    };
+    const collection = (actor = learner, topicId = "food") =>
+      topicRecommendationHandlers.collection(actor, {
+        topicId,
+      }) as Promise<Data>;
+    expect((await collection()).items).toEqual([]);
+    const first = await recommend(
+      { ...food, previouslyShownMeaningIds: ["coffee-drink"] },
+      learner,
+    );
+    const saved = await collection();
+    const firstIds = saved.items.map((item: Data) => item.meaningId);
+    expect(firstIds[0]).toBe("coffee-drink");
+    expect(firstIds).toContain(first.items[0].meaningId);
+    expect(await collection()).toEqual(saved);
+
+    await topicRecommendationHandlers.record(learner, {
+      commandId: "collected-coffee",
+      releaseId,
+      topicId: "food",
+      attempts: [
+        {
+          meaningId: "coffee-drink",
+          outcome: "LEARNED",
+          occurredAt: daysAgo(1),
+        },
+      ],
+    });
+    const request = { ...food, excludeMeaningIds: firstIds };
+    const results = await Promise.all([
+      recommend(request, learner),
+      recommend(request, learner),
+    ]);
+    expect(results[0].items.length).toBeGreaterThan(0);
+    const second = await collection();
+    const ids = second.items.map((item: Data) => item.meaningId);
+    expect(ids.slice(0, firstIds.length)).toEqual(firstIds);
+    expect(ids).toEqual([
+      ...firstIds,
+      ...results[0].items.map((item: Data) => item.meaningId),
+    ]);
+    expect(second.total).toBe(ids.length);
+    expect(second.learnedMeaningIds).toEqual(["coffee-drink"]);
+    expect((await collection(otherLearner)).items).toEqual([]);
+    expect((await collection(learner, "travel")).items).toEqual([]);
+  });
+
+  it("loads later pages in insertion order while new meanings are added", async () => {
+    const words = Array.from({ length: 34 }, (_, index) => ({
+      meaningId: "meaning-" + index,
+    }));
+    await collectTopicWords(learner, "food", releaseId, words);
+    const first = (await topicRecommendationHandlers.collection(learner, {
+      topicId: "food",
+    })) as Data;
+    expect(first.items.map((item: Data) => item.meaningId)).toEqual(
+      words.slice(0, 30).map((word) => word.meaningId),
+    );
+    expect(first.nextPosition).toBe(30);
+
+    await collectTopicWords(learner, "food", releaseId, [
+      words[31],
+      { meaningId: "new-meaning" },
+    ]);
+    const next = (await topicRecommendationHandlers.collection(learner, {
+      topicId: "food",
+      after: first.nextPosition,
+    })) as Data;
+    expect(next.items.map((item: Data) => item.meaningId)).toEqual([
+      ...words.slice(30).map((word) => word.meaningId),
+      "new-meaning",
+    ]);
+    expect(next.total).toBe(35);
+    expect(next.nextPosition).toBeNull();
   });
 
   it("replenishes both topics after coffee and leaves another account unchanged", async () => {

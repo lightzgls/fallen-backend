@@ -1,4 +1,8 @@
-export { getPublicDeckSource, getPublicImageAsset, importGuestProgress } from "./routes/guest.js";
+export {
+  getPublicDeckSource,
+  getPublicImageAsset,
+  importGuestProgress,
+} from "./routes/guest.js";
 /** Firebase discovers only public endpoints and jobs re-exported here. */
 export {
   ensureProfile,
@@ -41,8 +45,19 @@ export {
   getChart,
   getRecentSets,
 } from "./routes/learning.js";
-export { getLearningTopics, getLearningTopicRecommendations, recordTopicStudy } from "./routes/topic-recommendations.js";
-export { getEnglishLevelAssessment, estimateEnglishLevel, saveEnglishLevel } from "./routes/english-level.js";
+export {
+  getLearningTopics,
+  getLearningTopicRecommendations,
+  getTopicCollection,
+  getOfflineTopicPack,
+  syncOfflineTopic,
+  recordTopicStudy,
+} from "./routes/topic-recommendations.js";
+export {
+  getEnglishLevelAssessment,
+  estimateEnglishLevel,
+  saveEnglishLevel,
+} from "./routes/english-level.js";
 export {
   startGame,
   createRound,

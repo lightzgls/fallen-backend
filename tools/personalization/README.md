@@ -145,3 +145,9 @@ Người đã đăng nhập gửi một lô tối đa 30 kết quả từ tab Ch
 - Gửi `useLearningProgress: true` khi người đã đăng nhập gọi `getLearningTopicRecommendations` để lọc nghĩa đã học và lấy gợi ý mới cho bộ đang mở. Mọi bộ gắn với nghĩa vừa học nhận tín hiệu bổ sung từ mới. Phản hồi ghi `effectiveCefrLevel` và đánh dấu từ khó thử bằng `isChallenge`. Mức `cefrLevel` ban đầu vẫn nằm trong hồ sơ. SRS hiện có tiếp tục xử lý lịch ôn.
 - `getLearningTopics` nhận `interestTopicIds` và `useLearningProgress`. Các sở thích được đưa lên đầu. Trong mỗi nhóm, lượt học chủ động gần đây có thể đưa một chủ đề lên trước. Cả hai tham số đều tùy chọn. Khách tiếp tục dùng danh mục và gợi ý cơ bản.
 - Quy tắc thử nghiệm cần ít nhất 3 nghĩa nhớ đúng ở một mức trên ít nhất 2 ngày, tỷ lệ đúng từ 80% trong các lượt ôn gần đây, và lượt ôn cách lần học đầu tối thiểu 24 giờ. Backend thử tối đa 2 từ ở mức kế tiếp và giảm còn 1 khi tỷ lệ quên các từ thử là từ một nửa. Chỉ tăng mức gợi ý khi bằng chứng ở mức hiện tại và mức kế tiếp cùng đạt ngưỡng. Backend dùng tối đa 30 lượt ôn gần đây trên mỗi bộ trong khoảng 3 tuần.
+
+### Xuất bản danh mục Chủ đề
+
+Thêm `learningCatalog` vào manifest phát hành từ điển. `topics` chứa danh sách `{ id, title }` theo thứ tự hiển thị. `candidates` chứa các mục `{ wordId, meaningId, cefr, topicIds, scores? }`. Mỗi mục trỏ đến một nghĩa thuộc từ đang hoạt động trong cùng manifest. `cefr` hỗ trợ A1, A2 và B1. Một nghĩa có thể thuộc nhiều chủ đề. Có thể bỏ qua `scores` nếu chỉ có nhãn chủ đề và độ khó.
+
+`export_topic_catalog.py` tạo sẵn phần này từ danh sách chủ đề và nghĩa trong tệp seed. Sau khi chạy `tools/dictionary/publish-file.ts`, danh mục đã xuất bản xuất hiện trong tab Chủ đề. Giữ nguyên mã chủ đề và mã nghĩa qua các lần chỉnh sửa để người học giữ được danh sách từ tích lũy và tiến độ. Khi cập nhật chủ đề, gửi toàn bộ danh mục muốn hiển thị. Bản phát hành chỉ cập nhật từ điển có thể bỏ qua `learningCatalog` để giữ danh mục Chủ đề hiện hành.

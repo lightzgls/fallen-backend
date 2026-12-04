@@ -1,3 +1,9 @@
+import {
+  learningCatalogSchema,
+  type LearningTopic,
+  type TopicCandidate,
+  type TopicCatalog,
+} from "../../contracts/learning/topic-catalog.js";
 import type { TopicRecommendationInput } from "../../contracts/learning/topic-recommendations.js";
 import { vocabularyLevels } from "../../contracts/learning/topic-recommendations.js";
 import type { TopicStudyState } from "../../contracts/learning/topic-study.js";
@@ -7,12 +13,28 @@ import {
   type TopicProgress,
 } from "../../domain/topic-adaptation.js";
 import { addDays, dayKey } from "../../shared/clock.js";
-import { fail } from "../../shared/errors.js";
+import { ApplicationError, fail } from "../../shared/errors.js";
 import type { Data } from "../../shared/types.js";
-import catalog from "./topic-catalog.json";
+import bundledTopicData from "./topic-catalog.json";
+import { previewTopicCatalog } from "./topic-kala-preview.js";
+import offlineFoodData from "./offline-food-catalog.json";
 
+const parseLegacyCatalog = (data: {
+  releaseId: string;
+  topics: unknown;
+  candidates: unknown;
+}) => ({
+  releaseId: data.releaseId,
+  ...learningCatalogSchema.parse({
+    topics: data.topics,
+    candidates: data.candidates,
+  }),
+});
+const bundledTopicCatalog = parseLegacyCatalog(bundledTopicData);
+const offlineFoodCatalog = parseLegacyCatalog(offlineFoodData);
+const catalog = previewTopicCatalog ?? bundledTopicCatalog;
 const maxItems = 10;
-const topics = new Map(catalog.topics.map((topic) => [topic.id, topic]));
+export const legacyLearningTopics = catalog.topics;
 const difficulties = new Map<string, number>(
   vocabularyLevels.map((level, index) => [level, index]),
 );
@@ -30,11 +52,10 @@ type ReadTopicProgress = (
 export function listLearningTopics(
   interestTopicIds: string[],
   progress?: Map<string, TopicProgress>,
+  availableTopics: LearningTopic[] = legacyLearningTopics,
 ) {
-  if (interestTopicIds.some((id) => !topics.has(id)))
-    fail("VALIDATION_FAILED", "Chủ đề học không hợp lệ.");
   const favorites = new Set(interestTopicIds);
-  const items = [...catalog.topics].sort((a, b) => {
+  const items = [...availableTopics].sort((a, b) => {
     const priority = Number(favorites.has(b.id)) - Number(favorites.has(a.id));
     if (priority) return priority;
     const left = progress?.get(a.id);
@@ -48,18 +69,74 @@ export function listLearningTopics(
   return { items };
 }
 
+export function assertTopicExists(
+  topicId: string,
+  availableTopics: LearningTopic[] = legacyLearningTopics,
+) {
+  if (!availableTopics.some(({ id }) => id === topicId))
+    fail("VALIDATION_FAILED", "Chủ đề học không hợp lệ.");
+}
+
 export async function getTopicRecommendations(
   input: TopicRecommendationInput,
   readWords: ReadTopicWords,
   readProgress?: ReadTopicProgress,
+  collect?: CollectRecommendations,
+  published?: TopicCatalog,
+) {
+  if (published)
+    return recommendFromCatalog(
+      published,
+      input,
+      readWords,
+      readProgress,
+      collect,
+    );
+  try {
+    return await recommendFromCatalog(
+      catalog,
+      input,
+      readWords,
+      readProgress,
+      collect,
+    );
+  } catch (error) {
+    if (!previewTopicCatalog || !unavailableRelease(error)) throw error;
+    return recommendFromCatalog(
+      bundledTopicCatalog,
+      input,
+      readWords,
+      readProgress,
+      collect,
+    );
+  }
+}
+
+type CollectRecommendations = (
+  releaseId: string,
+  items: Awaited<ReturnType<typeof topicItems>>,
+  previouslyShown: Awaited<ReturnType<typeof topicItems>>,
+) => Promise<void>;
+
+function unavailableRelease(error: unknown) {
+  return (
+    error instanceof ApplicationError &&
+    error.details.code === "RELEASE_UNAVAILABLE"
+  );
+}
+
+async function recommendFromCatalog(
+  activeCatalog: TopicCatalog,
+  input: TopicRecommendationInput,
+  readWords: ReadTopicWords,
+  readProgress?: ReadTopicProgress,
+  collect?: CollectRecommendations,
 ) {
   const { topicId, cefrLevel } = input;
   const allInterests = [...new Set(input.interestTopicIds)];
-  if (!topics.has(topicId) || allInterests.some((id) => !topics.has(id))) {
-    fail("VALIDATION_FAILED", "Chủ đề học không hợp lệ.");
-  }
+  assertTopicExists(topicId, activeCatalog.topics);
   const interests = allInterests.filter((id) => id !== topicId);
-  const topicCandidates = catalog.candidates.filter((sense) =>
+  const topicCandidates = activeCatalog.candidates.filter((sense) =>
     sense.topicIds.includes(topicId),
   );
   const state = await readProgress?.(
@@ -74,9 +151,12 @@ export async function getTopicRecommendations(
   );
   const candidates = topicCandidates.map((sense) => {
     const scores: Record<string, number> = sense.scores;
-    const topicScore = scores[topicId];
-    const score = interests.length
-      ? 0.6 * topicScore + 0.4 * Math.max(...interests.map((id) => scores[id]))
+    const topicScore = Object.hasOwn(scores, topicId) ? scores[topicId] : 0;
+    const interestScores = interests.flatMap((id) =>
+      Object.hasOwn(scores, id) ? [scores[id]] : [],
+    );
+    const score = interestScores.length
+      ? 0.6 * topicScore + 0.4 * Math.max(...interestScores)
       : topicScore;
     return { ...sense, difficulty: difficulties.get(sense.cefr)!, score };
   });
@@ -94,7 +174,183 @@ export async function getTopicRecommendations(
     progress?.newMeaningCount ?? 0,
     maxItems,
   );
-  const words = await readWords(catalog.releaseId, [
+  const items = await topicItems(
+    ordered,
+    readWords,
+    maxItems,
+    activeCatalog.releaseId,
+  );
+  if (collect) {
+    const byId = new Map(
+      topicCandidates.map((candidate) => [candidate.meaningId, candidate]),
+    );
+    const previous = input.previouslyShownMeaningIds.flatMap((id) => {
+      const candidate = byId.get(id);
+      return candidate ? [{ candidate, isChallenge: false }] : [];
+    });
+    await collect(
+      activeCatalog.releaseId,
+      items,
+      previous.length
+        ? await topicItems(
+            previous,
+            readWords,
+            maxItems,
+            activeCatalog.releaseId,
+          )
+        : [],
+    );
+  }
+
+  return {
+    topicId,
+    cefrLevel,
+    effectiveCefrLevel: difficulty.cefrLevel,
+    releaseId: activeCatalog.releaseId,
+    items,
+  };
+}
+
+function offlineTopicCandidates(topicId: string, releaseId: string) {
+  const support = [
+    previewTopicCatalog,
+    offlineFoodCatalog,
+    bundledTopicCatalog,
+  ].find((source) => source?.releaseId === releaseId);
+  if (support)
+    return support.candidates.filter((candidate) =>
+      candidate.topicIds.includes(topicId),
+    );
+  return fail("RELEASE_UNAVAILABLE");
+}
+
+export async function getOfflineTopicWords(
+  topicId: string,
+  cefrLevel: (typeof vocabularyLevels)[number],
+  readWords: ReadTopicWords,
+  includeHarder = false,
+  published?: TopicCatalog,
+) {
+  if (published) {
+    assertTopicExists(topicId, published.topics);
+    return buildOfflineTopicPack(
+      topicId,
+      cefrLevel,
+      published.releaseId,
+      readWords,
+      includeHarder,
+      published.candidates,
+    );
+  }
+
+  assertTopicExists(topicId);
+  const sources = [
+    previewTopicCatalog,
+    offlineFoodCatalog,
+    bundledTopicCatalog,
+  ];
+  for (const source of sources) {
+    if (!source?.candidates.some(({ topicIds }) => topicIds.includes(topicId)))
+      continue;
+    try {
+      const pack = await buildOfflineTopicPack(
+        topicId,
+        cefrLevel,
+        source.releaseId,
+        readWords,
+        includeHarder,
+        offlineTopicCandidates(topicId, source.releaseId),
+      );
+      if (source === previewTopicCatalog || source === bundledTopicCatalog)
+        return pack;
+
+      // The extended demo release contains only part of the level range.
+      const coveredLevels = new Set(pack.items.map(({ cefr }) => cefr));
+      try {
+        const reference = await buildOfflineTopicPack(
+          topicId,
+          cefrLevel,
+          bundledTopicCatalog.releaseId,
+          readWords,
+          includeHarder,
+          offlineTopicCandidates(topicId, bundledTopicCatalog.releaseId),
+        );
+        pack.items.push(
+          ...reference.items.filter(({ cefr }) => !coveredLevels.has(cefr)),
+        );
+      } catch (error) {
+        if (!unavailableRelease(error) || !pack.items.length) throw error;
+      }
+      return pack;
+    } catch (error) {
+      if (!unavailableRelease(error) || source === bundledTopicCatalog)
+        throw error;
+    }
+  }
+  return fail("RELEASE_UNAVAILABLE");
+}
+
+async function buildOfflineTopicPack(
+  topicId: string,
+  cefrLevel: (typeof vocabularyLevels)[number],
+  releaseId: string,
+  readWords: ReadTopicWords,
+  includeHarder: boolean,
+  topicCandidates: TopicCandidate[],
+) {
+  const candidates = topicCandidates.filter(
+    ({ cefr }) =>
+      includeHarder || difficulties.get(cefr)! <= difficulties.get(cefrLevel)!,
+  );
+  const items = await topicItems(
+    candidates.map((candidate) => ({ candidate, isChallenge: false })),
+    readWords,
+    candidates.length,
+    releaseId,
+  );
+  const scores = new Map(
+    candidates.map(({ meaningId, scores }) => [meaningId, scores]),
+  );
+  return {
+    topicId,
+    level: cefrLevel,
+    releaseId,
+    items: items.map((item) => ({
+      ...item,
+      releaseId,
+      scores: scores.get(item.meaningId)!,
+    })),
+  };
+}
+
+export async function offlineTopicItems(
+  topicId: string,
+  releaseId: string,
+  meaningIds: string[],
+  readWords: ReadTopicWords,
+  candidates = offlineTopicCandidates(topicId, releaseId),
+) {
+  const byId = new Map(
+    candidates
+      .filter(({ topicIds }) => topicIds.includes(topicId))
+      .map((candidate) => [candidate.meaningId, candidate]),
+  );
+  const ordered = [...new Set(meaningIds)].map((meaningId) => {
+    const candidate = byId.get(meaningId) ?? fail("VALIDATION_FAILED");
+    return { candidate, isChallenge: false };
+  });
+  const items = await topicItems(ordered, readWords, ordered.length, releaseId);
+  if (items.length !== ordered.length) fail("RELEASE_UNAVAILABLE");
+  return items;
+}
+
+async function topicItems(
+  ordered: { candidate: TopicCandidate; isChallenge: boolean }[],
+  readWords: ReadTopicWords,
+  limit: number,
+  releaseId = catalog.releaseId,
+) {
+  const words = await readWords(releaseId, [
     ...new Set(ordered.map(({ candidate }) => candidate.wordId)),
   ]);
   const items = [];
@@ -123,14 +379,7 @@ export async function getTopicRecommendations(
         imageAlt: meaning.imageAlt,
       },
     });
-    if (items.length === maxItems) break;
+    if (items.length === limit) break;
   }
-
-  return {
-    topicId,
-    cefrLevel,
-    effectiveCefrLevel: difficulty.cefrLevel,
-    releaseId: catalog.releaseId,
-    items,
-  };
+  return items;
 }

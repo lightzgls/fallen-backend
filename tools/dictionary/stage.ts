@@ -91,6 +91,25 @@ export async function stageRelease(
           active: true,
         });
       });
+    const catalog = manifest.learningCatalog;
+    if (catalog) {
+      const writer = db.bulkWriter();
+      const writes = [
+        ...catalog.topics.map((topic, position) =>
+          writer.set(releaseRef.collection("learningTopics").doc(topic.id), {
+            ...topic,
+            position,
+          }),
+        ),
+        ...catalog.candidates.map((candidate) =>
+          writer.set(
+            releaseRef.collection("learningMeanings").doc(candidate.meaningId),
+            candidate,
+          ),
+        ),
+      ];
+      await Promise.all([writer.close(), ...writes]);
+    }
     const indexBytes = JSON.stringify({
       releaseId: manifest.releaseId,
       entries: [...keys].map(([key, value]) => ({ key, ...value })),
@@ -109,12 +128,10 @@ export async function stageRelease(
     );
     const offlineIndexPath = `dictionary/${manifest.releaseId}/offline-index.json`;
     const offlineIndexHash = hash(offlineIndex);
-    await bucket
-      .file(offlineIndexPath)
-      .save(offlineIndex, {
-        contentType: "application/json",
-        resumable: false,
-      });
+    await bucket.file(offlineIndexPath).save(offlineIndex, {
+      contentType: "application/json",
+      resumable: false,
+    });
     const [downloadedOfflineIndex] = await bucket
       .file(offlineIndexPath)
       .download();
@@ -137,6 +154,7 @@ export async function stageRelease(
         fail("MANIFEST_MISMATCH");
       tx.update(releaseRef, {
         state: "READY",
+        ...(catalog ? { hasLearningCatalog: true } : {}),
         entryCount: entries.data().count,
         connectionCount: connectionDocs.data().count,
         searchIndexPath,

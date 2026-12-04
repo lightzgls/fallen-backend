@@ -1,3 +1,4 @@
+import type { TopicCandidate } from "../../contracts/learning/topic-catalog.js";
 import type { Actor } from "../../contracts/callable.js";
 import type {
   TopicStudyInput,
@@ -13,17 +14,34 @@ import {
 import { dayKey } from "../../shared/clock.js";
 import { fail } from "../../shared/errors.js";
 import catalog from "./topic-catalog.json";
+import offlineFoodCatalog from "./offline-food-catalog.json";
+import { previewTopicCatalog } from "./topic-kala-preview.js";
 
-const candidates = new Map(
-  catalog.candidates.map((candidate) => [candidate.meaningId, candidate]),
+const candidatesByRelease = new Map(
+  [
+    catalog,
+    offlineFoodCatalog,
+    ...(previewTopicCatalog ? [previewTopicCatalog] : []),
+  ].map(({ releaseId, candidates }) => [
+    releaseId,
+    new Map(candidates.map((candidate) => [candidate.meaningId, candidate])),
+  ]),
 );
 
 export function recordTopicStudy(
   actor: Actor,
   input: TopicStudyInput,
   store: TopicStudyStore,
+  publishedCandidates?: TopicCandidate[],
 ) {
-  if (input.releaseId !== catalog.releaseId) fail("RELEASE_UNAVAILABLE");
+  const candidates = publishedCandidates
+    ? new Map(
+        publishedCandidates.map((candidate) => [
+          candidate.meaningId,
+          candidate,
+        ]),
+      )
+    : (candidatesByRelease.get(input.releaseId) ?? fail("RELEASE_UNAVAILABLE"));
   const attempts = input.attempts
     .map((attempt) => {
       const sense = candidates.get(attempt.meaningId);

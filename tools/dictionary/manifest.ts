@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { identifier } from "../../functions/src/shared/validation.js";
+import { learningCatalogSchema } from "../../functions/src/contracts/learning/topic-catalog.js";
+
 const meaning = z
   .object({
     id: identifier,
@@ -58,6 +60,7 @@ export const manifestSchema = z
           .strict(),
       )
       .min(1),
+    learningCatalog: learningCatalogSchema.optional(),
     connections: z.array(
       z
         .object({

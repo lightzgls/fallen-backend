@@ -15,6 +15,29 @@ export async function validateManifest(
   const words = new Map(manifest.words.map((word) => [word.wordId, word]));
   if (words.size !== manifest.words.length)
     fail("VALIDATION_FAILED", "Duplicate canonical wordId");
+  const catalog = manifest.learningCatalog;
+  if (catalog) {
+    const topics = new Set(catalog.topics.map((topic) => topic.id));
+    if (topics.size !== catalog.topics.length)
+      fail("VALIDATION_FAILED", "Duplicate learning topic ID");
+    const candidates = new Set<string>();
+    for (const candidate of catalog.candidates) {
+      const word = words.get(candidate.wordId);
+      if (
+        candidates.has(candidate.meaningId) ||
+        !word?.active ||
+        !word.meanings.some(({ id }) => id === candidate.meaningId) ||
+        new Set(candidate.topicIds).size !== candidate.topicIds.length ||
+        candidate.topicIds.some((id) => !topics.has(id)) ||
+        Object.keys(candidate.scores).some((id) => !topics.has(id))
+      )
+        fail(
+          "VALIDATION_FAILED",
+          `Invalid learning meaning: ${candidate.meaningId}`,
+        );
+      candidates.add(candidate.meaningId);
+    }
+  }
   const sources = new Set(manifest.sources.map((source) => source.sourceId));
   const keys = new Map<string, { wordId: string; wordVersion: number }>();
   for (const word of manifest.words) {
