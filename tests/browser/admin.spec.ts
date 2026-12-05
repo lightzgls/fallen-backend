@@ -121,8 +121,11 @@ test("admin previews import and applies only resolved selected rows", async ({
     page.getByRole("checkbox", { name: "Áp dụng dòng 3", exact: true }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Chọn nghĩa", exact: true }).click();
-  await page.getByLabel("Nghĩa trọng tâm").selectOption({ index: 1 });
-  await page
+  const resolveDialog = page.getByRole("dialog");
+  await resolveDialog
+    .getByRole("combobox", { name: "Nghĩa trọng tâm", exact: true })
+    .selectOption({ index: 1 });
+  await resolveDialog
     .getByRole("button", { name: "Xác nhận nghĩa", exact: true })
     .click();
   await expect(
