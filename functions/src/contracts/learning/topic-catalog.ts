@@ -5,6 +5,8 @@ import { cefrLevelSchema } from "./topic-recommendations.js";
 const learningTopicSchema = z.strictObject({
   id: identifier,
   title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(1000).optional(),
+  image: z.string().trim().min(1).max(2000).optional(),
 });
 
 const topicCandidateSchema = z.strictObject({

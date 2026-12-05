@@ -120,6 +120,14 @@ test("admin previews import and applies only resolved selected rows", async ({
   await expect(
     page.getByRole("checkbox", { name: "Áp dụng dòng 3", exact: true }),
   ).toBeDisabled();
+  await page.getByRole("button", { name: "Chọn nghĩa", exact: true }).click();
+  await page.getByLabel("Nghĩa trọng tâm").selectOption({ index: 1 });
+  await page
+    .getByRole("button", { name: "Xác nhận nghĩa", exact: true })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Áp dụng dòng 1", exact: true }),
+  ).toBeChecked();
   await page
     .getByRole("button", { name: "Áp dụng 2 dòng đã chọn", exact: true })
     .click();

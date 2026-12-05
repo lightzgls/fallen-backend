@@ -25,30 +25,52 @@ import {
 } from "./survival-v4-upgrades.js";
 
 const stages = [
-  { background: "FOREST", enemies: ["MUSHROOM", "GOBLIN", "GOBLIN_ELITE"] },
-  { background: "CAVE", enemies: ["BAT", "SKELETON", "SKELETON_ELITE"] },
-  { background: "BEACH", enemies: ["SEA_SLIME", "CRAB", "CRAB_ELITE"] },
+  {
+    background: "FOREST",
+    enemies: ["MUSHROOM", "GOBLIN", "GOBLIN_ELITE"],
+    boss: null,
+  },
+  {
+    background: "CAVE",
+    enemies: ["BAT", "SKELETON", "SKELETON_ELITE"],
+    boss: null,
+  },
+  {
+    background: "BEACH",
+    enemies: ["SEA_SLIME", "CRAB", "CRAB_ELITE"],
+    boss: null,
+  },
   {
     background: "DESERT",
     enemies: ["WALKING_CACTUS", "SCORPION_ELITE", "FIRE_WORM"],
+    boss: "FIRE_WORM",
   },
 ] as const;
 
-export const survivalV4Encounters = stages.flatMap(
-  ({ background, enemies }, stage) =>
-    enemies.map((enemy, index) => ({
-      number: stage * 3 + index + 1,
+type SurvivalV4Enemy = (typeof stages)[number]["enemies"][number];
+type SurvivalV4Stage = {
+  background: (typeof stages)[number]["background"];
+  enemies: readonly SurvivalV4Enemy[];
+  boss: SurvivalV4Enemy | null;
+};
+
+export function createSurvivalV4Encounters(
+  stageData: readonly SurvivalV4Stage[],
+) {
+  let number = 0;
+  return stageData.flatMap(({ background, enemies, boss }, stage) =>
+    enemies.map((enemy) => ({
+      number: ++number,
       stage: stage + 1,
       background,
       enemy,
       tier:
-        enemy === "FIRE_WORM"
-          ? "BOSS"
-          : enemy.endsWith("_ELITE")
-            ? "ELITE"
-            : "NORMAL",
+        enemy === boss ? "BOSS" : enemy.endsWith("_ELITE") ? "ELITE" : "NORMAL",
     })),
-);
+  );
+}
+
+export const survivalV4Encounters = createSurvivalV4Encounters(stages);
 
 const trial = {
   heroMaxHp: 100,

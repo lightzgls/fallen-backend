@@ -1,5 +1,6 @@
 import type { Actor } from "../../contracts/callable.js";
 import type { ProfileStore } from "../../contracts/profile/store.js";
+import { deletionStatusRetentionDays } from "../../domain/deletion.js";
 import { fail } from "../../shared/errors.js";
 
 export async function getProfile(actor: Actor, store: ProfileStore) {
@@ -55,7 +56,7 @@ export async function getDeletionInfo(actor: Actor, store: ProfileStore) {
   await store.assertActive(actor);
   return {
     requiresRecentAuthentication: true,
-    retentionDays: 7,
+    retentionDays: deletionStatusRetentionDays,
     scope: [
       "profile",
       "vocabulary",

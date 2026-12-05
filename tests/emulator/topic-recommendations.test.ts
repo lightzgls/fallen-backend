@@ -99,7 +99,12 @@ describe("topic recommendations", () => {
   );
 
   it("uses newly published topics across recommendations, packs, collections and study", async () => {
-    const garden = { id: "garden-regression", title: "Làm vườn" };
+    const garden = {
+      id: "garden-regression",
+      title: "Làm vườn",
+      description: "Cây cối và không gian ngoài trời.",
+      image: "garden-cover",
+    };
     const space = { id: "space-regression", title: "Vũ trụ" };
     const words = [
       "watering can",

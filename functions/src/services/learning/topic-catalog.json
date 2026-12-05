@@ -7,19 +7,27 @@
   "topics": [
     {
       "id": "food",
-      "title": "Ăn uống"
+      "title": "Ăn uống",
+      "description": "Gọi món, hỏi giá và thanh toán",
+      "image": "topic-food.jpg"
     },
     {
       "id": "daily",
-      "title": "Sinh hoạt hằng ngày"
+      "title": "Sinh hoạt hằng ngày",
+      "description": "Thói quen và việc nhà",
+      "image": "topic-daily.jpg"
     },
     {
       "id": "travel",
-      "title": "Du lịch"
+      "title": "Du lịch",
+      "description": "Mua vé và tìm đường",
+      "image": "topic-travel.jpg"
     },
     {
       "id": "camping",
-      "title": "Cắm trại"
+      "title": "Cắm trại",
+      "description": "Chuẩn bị đồ và dựng lều",
+      "image": "topic-camping.jpg"
     }
   ],
   "candidates": [

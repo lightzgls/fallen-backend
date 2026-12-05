@@ -34,9 +34,9 @@ export const functions = getFunctions(
 export const storage = getStorage(app);
 if (demo) {
   const host = env.VITE_EMULATOR_HOST || "127.0.0.1";
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-  connectFunctionsEmulator(functions, host, 5001);
-  connectStorageEmulator(storage, host, 9199);
+  connectAuthEmulator(auth, `http://${host}:${env.VITE_AUTH_EMULATOR_PORT || "9099"}`, { disableWarnings: true });
+  connectFunctionsEmulator(functions, host, Number(env.VITE_FUNCTIONS_EMULATOR_PORT || 5001));
+  connectStorageEmulator(storage, host, Number(env.VITE_STORAGE_EMULATOR_PORT || 9199));
 } else if (env.VITE_APPCHECK_SITE_KEY) {
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(env.VITE_APPCHECK_SITE_KEY),

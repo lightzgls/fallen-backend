@@ -17,17 +17,24 @@ const answers = (a1: number, a2: number, b1: number) => {
 };
 
 describe("initial English level assessment", () => {
-  it("returns twelve distinct questions without the answer key or difficulty per question", () => {
+  it("returns twelve distinct questions with difficulty metadata but no answer key", () => {
     const assessment = getEnglishLevelAssessment();
     expect(assessment.assessmentVersion).toBe(assessmentVersion);
+    expect(assessment.estimatedMinutes).toBe(3);
     expect(new Set(assessment.questions.map((item) => item.id)).size).toBe(12);
     for (const question of assessment.questions) {
       expect(Object.keys(question).sort()).toEqual([
+        "cefrLevel",
         "context",
         "id",
         "options",
+        "skill",
         "target",
       ]);
+      expect(question.cefrLevel).toBe(
+        questions.find(({ id }) => id === question.id)?.cefrLevel,
+      );
+      expect(question.skill).toBe("VOCABULARY");
       expect(question.options.map((option) => option.id)).toEqual([
         "a",
         "b",

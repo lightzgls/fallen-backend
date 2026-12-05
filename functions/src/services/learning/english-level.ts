@@ -18,8 +18,11 @@ const passingAnswers = 3;
 export function getEnglishLevelAssessment() {
   return {
     assessmentVersion,
-    questions: questions.map(({ id, context, target, options }) => ({
+    estimatedMinutes: 3,
+    questions: questions.map(({ id, context, target, options, cefrLevel }) => ({
       id,
+      cefrLevel,
+      skill: "VOCABULARY" as const,
       context,
       target,
       options: answerOptions.map((id) => ({ id, text: options[id] })),

@@ -23,12 +23,27 @@ export async function readPublishedTopicCatalog(releaseId?: string) {
       return snapshot.docs.map((doc) => ({
         id: doc.id,
         title: doc.get("title"),
+        ...(typeof doc.get("description") === "string"
+          ? { description: doc.get("description") }
+          : {}),
+        ...(typeof doc.get("image") === "string"
+          ? { image: doc.get("image") }
+          : {}),
       }));
     },
     async readTopic(topicId: string) {
       const topic = await topics.doc(topicId).get();
       return topic.exists
-        ? { id: topic.id, title: topic.get("title") }
+        ? {
+            id: topic.id,
+            title: topic.get("title"),
+            ...(typeof topic.get("description") === "string"
+              ? { description: topic.get("description") }
+              : {}),
+            ...(typeof topic.get("image") === "string"
+              ? { image: topic.get("image") }
+              : {}),
+          }
         : undefined;
     },
     async listCandidates(topicId: string): Promise<TopicCandidate[]> {

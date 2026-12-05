@@ -4,6 +4,7 @@ import {
   beginSurvivalV4Encounter,
   chooseSurvivalV4Rest,
   chooseSurvivalV4Upgrade,
+  createSurvivalV4Encounters,
   newSurvivalV4Run,
   rerollSurvivalV4Draft,
   survivalV4Encounters,
@@ -15,6 +16,7 @@ import {
   survivalV4Upgrades,
   type SurvivalV4UpgradeId,
 } from "../../functions/src/domain/survival-v4-upgrades.js";
+
 import {
   chooseSurvivalV4Action,
   issueSurvivalV4Question,
@@ -44,6 +46,28 @@ const bank: SourceWord[] = ["book", "apple", "river", "music", "brave"].map(
     },
   }),
 );
+
+it("numbers encounters cumulatively across stages with different lengths", () => {
+  const encounters = createSurvivalV4Encounters([
+    { background: "FOREST", enemies: ["MUSHROOM"], boss: null },
+    {
+      background: "CAVE",
+      enemies: ["BAT", "SKELETON", "SKELETON_ELITE", "BAT"],
+      boss: null,
+    },
+    { background: "BEACH", enemies: ["CRAB"], boss: "CRAB" },
+  ]);
+
+  expect(encounters.map(({ number, stage }) => [number, stage])).toEqual([
+    [1, 1],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+    [5, 2],
+    [6, 3],
+  ]);
+  expect(encounters.at(-1)).toMatchObject({ enemy: "CRAB", tier: "BOSS" });
+});
 
 function answerCorrectly(
   run: SurvivalV4Run,
@@ -304,6 +328,15 @@ it("follows all confirmed models, six drafts and three rests through the Boss", 
   expect(bonusHits).toBeGreaterThan(0);
   expect(encounters).toEqual(survivalV4Encounters.map(({ enemy }) => enemy));
   expect(encounters.at(-1)).toBe("FIRE_WORM");
+  expect(survivalV4Encounters.map(({ number }) => number)).toEqual(
+    Array.from(
+      { length: survivalV4Encounters.length },
+      (_, index) => index + 1,
+    ),
+  );
+  expect(survivalV4Encounters.filter(({ tier }) => tier === "BOSS")).toEqual([
+    expect.objectContaining({ enemy: "FIRE_WORM", number: 12 }),
+  ]);
   expect(drafts).toEqual([
     [0, "STANDARD"],
     [2, "STANDARD"],

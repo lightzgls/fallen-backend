@@ -1,4 +1,5 @@
 import type { DeletionStore } from "../../contracts/deletion/store.js";
+import { deletionStatusRetentionMs } from "../../domain/deletion.js";
 import { fail } from "../../shared/errors.js";
 import { id } from "../../shared/values.js";
 
@@ -82,7 +83,7 @@ export async function runDeletionJob(
         phase: "COMPLETE",
         createdAt: latest.createdAt,
         completedAt: tx.now,
-        expiresAt: new Date(tx.now.getTime() + 7 * 24 * 3600_000),
+        expiresAt: new Date(tx.now.getTime() + deletionStatusRetentionMs),
       });
     });
   } catch {
