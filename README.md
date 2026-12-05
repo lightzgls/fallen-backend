@@ -47,6 +47,10 @@ Mở [admin local](http://127.0.0.1:5173) và [Emulator UI](http://127.0.0.1:400
 
 Java được nhận qua `JAVA_HOME`; script env tự nhận Android Studio JBR nếu chưa cấu hình. Các cổng dùng: Auth9099, Firestore8080, Storage9199, Functions5001, Vite5173, Hosting5000, UI4000. Emulator dừng khi Ctrl+C.
 
+Để thử nhiều ải Sinh tồn từ vựng, đặt `$env:SEED_SURVIVAL = 'true'` trước khi chạy `npm run seed`. Bộ **Hành trình dài** có 30 từ, còn **Đi đây, đi đó** dùng 12 từ để thử một ải.
+
+Để vào trận Vocabulary Survival V4 ngay trên emulator, đặt `$env:SEED_SURVIVAL_V4 = 'true'` trước khi chạy `npm run seed` rồi đăng nhập tài khoản learner trên bản Android bật V4. Seed thêm 12 nghĩa mẫu vào lịch sử từ đã gặp. Có thể chạy lại sau khi chơi để bổ sung những mục còn thiếu.
+
 ## Kiểm tra
 
 ```powershell
@@ -59,6 +63,44 @@ npm run test:emulator
 ```
 
 Integration tests xóa dữ liệu emulator trước mỗi ca. Dừng phiên demo/UI trước khi chạy chúng. Không thể chạy tests này trên Firebase thật.
+
+Chạy bộ kiểm thử Callable của Vocabulary Survival V4 bằng `npm run test:survival-v4`.
+
+Để kiểm thử hành trình 12 trận trên Android, mở một Android Emulator dành cho kiểm thử. Dùng `adb devices` để lấy serial rồi chạy từ checkout backend với `ANDROID_HOME` hoặc `adb` trên `PATH`.
+
+```powershell
+npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554
+```
+
+Lệnh build và cài APK debug cùng APK kiểm thử lên emulator đã chọn. Lệnh khởi động Firebase Emulator cho project `demo-fallen`, tạo tài khoản thử và chạy hành trình, khôi phục phiên cùng điều hướng. Dùng checkout Android có phần V4. Bộ kiểm thử đăng nhập và đăng xuất tài khoản thử trên APK debug.
+
+Nếu Android báo APK debug đang cài có chữ ký khác, chọn một emulator sạch để giữ dữ liệu trên emulator hiện tại.
+
+Để đo đòn phản công V4, kết nối và mở khóa máy Android, bật hoạt ảnh hệ thống rồi thay `SERIAL` bằng serial từ `adb devices`.
+
+```powershell
+npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL
+```
+
+Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) để giữ nguyên bản fallEN đang có trên máy. Lệnh chuẩn bị một lượt Đỡ Đòn đúng với hai đòn phản kích, chạy phép đo bằng `FrameMetrics` và in FPS theo vsync, P95 thời gian khung hình cùng số khoảng giữa khung hình kéo dài. Kết quả ghi rõ loại thiết bị. Dùng kết quả từ máy thật để đối chiếu mục tiêu 60 FPS.
+Lệnh build Functions, khởi động Auth, Firestore, Storage và Functions cho
+project `demo-fallen`, rồi kiểm thử cả V4 và các luồng học, game liên quan.
+Firestore dùng cổng riêng `18080` cho bộ kiểm thử này.
+Hai ca chuẩn bị tài khoản dành cho Android được bật khi có biến môi trường
+của bài kiểm thử thiết bị.
+
+Để đo số câu và tỷ lệ thắng của các hướng nâng cấp, chạy mô phỏng trên Combat Engine V4 với nhiều seed. Chế độ trace ghi từng lựa chọn Nâng Cấp, HP ở Điểm Nghỉ và diễn biến từng lượt theo mỗi chiến thuật.
+
+```powershell
+npx tsx tools/simulate-survival-v4.ts 128 1
+npx tsx tools/simulate-survival-v4.ts --trace 75 sage
+```
+
+Mô phỏng chấm theo độ chính xác đã đặt và chọn trong các Nâng Cấp thực sự được đưa ra. Hướng `common` ưu tiên Nâng Cấp Thường và chọn một phương án hợp lệ khác khi cả ba ô thuộc các độ hiếm cao hơn.
+
+Ở các hành trình V4 mới, seed quyết định thứ tự Dựng Khiên và Hút Năng Lượng của quái tinh anh và Fire Worm. Nhịp Tích Lực rồi tung đòn mạnh của Fire Worm luôn được giữ. Phiên lưu từ trước cập nhật tiếp tục theo thứ tự ý định cũ.
+
+Mỗi hành trình hạ Fire Worm nhận 1.000 XP. Chỉ chiến thắng đầu tiên của tài khoản có thành tích Lần đầu hạ Fire Worm. Kết quả và phần thưởng được ghi cùng giao dịch chấm đáp án cuối, còn lệnh gửi lại chỉ đọc kết quả đã ghi. Với hành trình đã thắng từ trước, backend dùng lần ghi kết quả Firestore sớm nhất để xác định thành tích.
 
 Browser tests dùng Chrome đã cài, thực hiện đăng nhập bằng Auth emulator và gọi Callable thật. Sau khi build Functions, chạy:
 

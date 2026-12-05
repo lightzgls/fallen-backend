@@ -57,6 +57,7 @@ export interface LearningContext extends LearningReader {
   savePlace(value: Place): void;
   saveMemory(value: Memory): void;
   createRating(value: Rating): void;
+  saveFlashcardEncounter(word: { wordId: string; senseId: string }): void;
   markRated(sessionId: string, wordId: string, eventId: string): void;
   saveDay(value: LearningDay): void;
   saveSummary(value: Summary): void;
@@ -134,6 +135,7 @@ export type RatingContext = Pick<
   | "saveMembership"
   | "savePlan"
   | "createRating"
+  | "saveFlashcardEncounter"
   | "saveMemory"
   | "markRated"
   | "savePlace"

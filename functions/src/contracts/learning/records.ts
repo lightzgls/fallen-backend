@@ -36,6 +36,7 @@ export const itemRecord = z
     wordId: z.string(),
     wordVersion: z.number(),
     position: z.number(),
+    focusMeaningId: z.string().optional(),
     cycleId: z.string().optional(),
     planVersion: z.number().optional(),
     membershipVersion: z.number().optional(),
@@ -89,6 +90,7 @@ export const dayRecord = z
     srsCount: z.number(),
     matchCount: z.number(),
     listenCount: z.number(),
+    survivalCount: z.number().optional(),
   })
   .passthrough();
 export const summaryRecord = z

@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
-import { db, type Data } from "../functions/src/shared/core.js";
+import { db, hash, type Data } from "../functions/src/shared/core.js";
+import { seedSurvivalDeck } from "./survival-demo.js";
 import {
   manifestSchema,
   publishDictionaryManifest,
@@ -140,6 +141,25 @@ if (
   batch.set(db.doc("config/ai"), { maxSessionsPerDay: 3, version: 1 });
   await batch.commit();
 }
+if (process.env.SEED_SURVIVAL === "true") await seedSurvivalDeck(manifest);
+if (process.env.SEED_SURVIVAL_V4 === "true") {
+  const history = db.collection("users/demo-learner/vocabularyEncounters");
+  const encounteredAt = Timestamp.now();
+  const entries = manifest.words.map((word) => {
+    const sense = { wordId: word.wordId, senseId: word.meanings[0].id };
+    return {
+      ref: history.doc(hash(sense)),
+      data: { ...sense, encounteredAt, encounterCount: 1, sources: ["DEMO"] },
+    };
+  });
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.getAll(...entries.map(({ ref }) => ref));
+    for (const [index, entry] of entries.entries()) {
+      if (!existing[index].exists) tx.create(entry.ref, entry.data);
+    }
+  });
+}
+await db.terminate();
 console.log(
   `Seed ready. Admin: ${adminEmail}; learner: ${learnerEmail}. Password is SEED_PASSWORD or the documented local-only default.`,
 );
