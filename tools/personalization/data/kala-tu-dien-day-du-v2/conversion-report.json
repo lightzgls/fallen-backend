@@ -1,0 +1,40 @@
+{
+  "input": "C:\\Users\\sangv\\Projects\\01-Coursework\\Mobile\\kala-dictionary\\dictionary-full.sqlite",
+  "inputSha256": "edb2d7c305d1d2d30542c3e68f6ece52a8d6ac48ad95b6e4ec79169a9e4b9d5d",
+  "source": {
+    "sourceId": "kala-english-vietnamese",
+    "name": "KALA English-Vietnamese (decoded APK assets)",
+    "version": "9.5.2",
+    "license": "UNVERIFIED: no redistribution license supplied with this conversion.",
+    "redistributionAllowed": false
+  },
+  "releaseId": "kala-9-5-2-review-v1",
+  "stats": {
+    "sourceRows": 170839,
+    "canonicalCandidates": 113978,
+    "wordsConverted": 111881,
+    "meaningsConverted": 254019,
+    "aliasesAttached": 56840,
+    "sourceRowsRepresented": 168721,
+    "manifestExamplePairs": 44030,
+    "allExamplePairs": 67172,
+    "unpairedExamples": 10,
+    "longDefinitionsInSupplemental": 59,
+    "wordsUsingShortMeaningFallback": 5,
+    "wordsRejected": 2097,
+    "redirectRowsRejected": 21
+  },
+  "scope": "av (English-to-Vietnamese) only; va is a separate translation direction",
+  "selection": {
+    "words": null,
+    "limit": null
+  },
+  "rightsMetadataVerifiedByConverter": false,
+  "notes": [
+    "No Firebase access or publication is performed.",
+    "Fallen stores one example pair per meaning; all extracted pairs are in supplemental.jsonl.",
+    "English-only, relations, and inflection HTML sections stay in the original SQLite; no semantic connections are invented.",
+    "Overlength definitions stay in supplemental.jsonl; valid meanings of the same word are still exported. Rejected rows are reported; no text is truncated.",
+    "A true redistributionAllowed value is only read from explicitly supplied source metadata, never inferred from APK access."
+  ]
+}
