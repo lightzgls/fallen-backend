@@ -2,3 +2,4 @@ torch==2.15.0
 transformers==5.24.1
 faiss-cpu==1.16.0
 sentencepiece==0.2.3
+huggingface-hub==2.5.0

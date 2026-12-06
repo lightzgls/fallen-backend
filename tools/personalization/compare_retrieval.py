@@ -5,11 +5,11 @@ import re
 import unicodedata
 from pathlib import Path
 
+from e5_retrieval import BATCH_SIZE, E5Encoder, MODEL_ID, MODEL_REVISION
+
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = ("A1", "A2", "B1")
-MODEL_ID = "intfloat/multilingual-e5-base"
-MODEL_REVISION = "d13f1b27baf31030b7fd040960d60d909913633f"
 
 
 def passage(sense):
@@ -38,38 +38,18 @@ def keyword_scores(query, passages):
 
 def e5_scores(queries, passages, model_path):
     import faiss
-    import torch
-    from transformers import AutoModel, AutoTokenizer
+    import numpy as np
 
-    torch.set_num_threads(min(4, torch.get_num_threads()))
-    if model_path:
-        model = str(model_path)
-        options = {"local_files_only": True}
-    else:
-        model = MODEL_ID
-        options = {"revision": MODEL_REVISION}
-    tokenizer = AutoTokenizer.from_pretrained(model, **options)
-    encoder = AutoModel.from_pretrained(model, use_safetensors=True, **options).eval()
+    encoder = E5Encoder(model_path)
 
     def encode(texts, prefix):
-        batches = []
-        for start in range(0, len(texts), 16):
-            inputs = tokenizer(
-                [f"{prefix}: {text}" for text in texts[start : start + 16]],
-                padding=True,
-                truncation=True,
-                max_length=512,
-                return_tensors="pt",
-            )
-            with torch.inference_mode():
-                outputs = encoder(**inputs).last_hidden_state
-                mask = inputs["attention_mask"].unsqueeze(-1)
-                pooled = (outputs * mask).sum(dim=1) / mask.sum(dim=1)
-                batches.append(torch.nn.functional.normalize(pooled, dim=1))
-        return torch.cat(batches).contiguous().numpy()
+        return np.concatenate([
+            encoder.encode_batch(texts[start : start + BATCH_SIZE], prefix)
+            for start in range(0, len(texts), BATCH_SIZE)
+        ])
 
     vectors = encode(passages, "passage")
-    index = faiss.IndexFlatIP(vectors.shape[1])
+    index = faiss.IndexFlatIP(encoder.dimension)
     index.add(vectors)
     # The pilot ranks the whole catalog so both methods can apply identical filters.
     distances, positions = index.search(encode(queries, "query"), len(passages))

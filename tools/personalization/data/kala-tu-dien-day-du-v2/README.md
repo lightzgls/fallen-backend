@@ -53,3 +53,20 @@ python -B tools/personalization/export-kala-learning.py --converted .local/kala-
 ```
 
 Thay đường dẫn theo workspace của bạn. `--converted` trỏ tới thư mục đầu ra từ [trình chuyển đổi KALA](../../../../docs/kala-conversion.md), `--reference` trỏ tới snapshot EnglishCue, `--pilot` trỏ tới thư mục chứa `goi-y.csv` của lượt thử E5 và `--essential` trỏ tới danh sách từ thiết yếu từ nguồn KALA. `--output` phải là một thư mục mới. Script đọc danh mục 18 chủ đề từ `tools/personalization/kala-topics.json`.
+
+## Tạo index FAISS và truy vấn bằng E5
+
+Chạy từ thư mục gốc của repo bằng Python 3.12.
+
+```powershell
+python -m pip install -r tools/personalization/requirements-retrieval.txt
+python -B tools/personalization/kala_retrieval.py download
+python -B tools/personalization/kala_retrieval.py build
+python -B tools/personalization/kala_retrieval.py search "từ vựng khi gọi món ở nhà hàng" --top-k 10
+```
+
+Lệnh `download` tải khoảng 1,1 GB từ snapshot [Multilingual E5 Base đã ghim](https://huggingface.co/intfloat/multilingual-e5-base/tree/d13f1b27baf31030b7fd040960d60d909913633f) và kiểm tra SHA-256 của từng tệp. Nếu đã có đúng snapshot, truyền cùng một `--model-path` cho cả ba lệnh để dùng lại. Sau khi có model, `build` và `search` chạy offline.
+
+Lệnh `build` ghép `manifest.review.json` với `goi-y.jsonl` theo `wordId` và `meaningId`. Mặc định nó tạo một vector 768 chiều cho mỗi nghĩa. Thư mục `.local/kala-e5-index-v2` chứa index FAISS, SQLite ánh xạ kết quả về nghĩa từ và metadata ghi phiên bản model cùng SHA-256 của dữ liệu đầu vào. Index toàn bộ có khoảng 744 MiB vector. Chuẩn bị thêm chỗ đĩa và RAM cho model và SQLite. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể chỉ định `--device cpu` hoặc điều chỉnh `--batch-size`.
+
+Để chạy thử nhanh, tạo một index riêng bằng `build --limit 64 --index-dir .local/kala-e5-smoke` rồi truyền cùng `--index-dir` cho `search`. Lệnh trả JSON gồm điểm tương đồng, mã từ, mã nghĩa, nội dung và nhãn đang chờ duyệt. Có thể dùng `--output ket-qua.json` để ghi kết quả UTF-8.
