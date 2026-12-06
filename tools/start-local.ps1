@@ -3,7 +3,9 @@ param(
   [switch]$Mobile,
   [string]$Serial,
   [ValidateRange(1, 3600)]
-  [int]$StartupTimeoutSeconds = 180
+  [int]$StartupTimeoutSeconds = 180,
+  [switch]$SetupAll,
+  [string]$KalaVenv
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,15 +50,69 @@ function Assert-LocalPortAvailable {
   }
 }
 
-$npm = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue
-if (-not $npm) {
-  throw 'Khong tim thay npm. Hay cai Node.js 22 va npm truoc khi chay.'
+function Invoke-LocalNpm {
+  param([string[]]$NpmArguments)
+
+  Push-Location -LiteralPath $repoRoot
+  try {
+    & $npm.Source @NpmArguments
+    if ($LASTEXITCODE -ne 0) {
+      throw "npm $($NpmArguments -join ' ') da loi (exit code $LASTEXITCODE)."
+    }
+  }
+  finally {
+    Pop-Location
+  }
 }
 
-foreach ($binary in @('firebase.cmd', 'tsc.cmd', 'vite.cmd')) {
-  if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "node_modules\.bin\$binary") -PathType Leaf)) {
-    throw 'Chua co dependencies. Hay chay "npm ci" tai thu muc fallEN.'
+function Initialize-LocalSetup {
+  $requiredNodeMajor = (Get-Content -LiteralPath (Join-Path $repoRoot '.nvmrc') -Raw).Trim()
+  $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $node) { throw "Khong tim thay Node.js $requiredNodeMajor tren PATH." }
+  $nodeVersion = & $node.Source --version
+  if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch "^v$requiredNodeMajor\.") {
+    throw "Can Node.js $requiredNodeMajor tren PATH. Phien ban tren PATH la $nodeVersion."
   }
+
+  $javaVersion = @(& $java.Source --version)[0]
+  if ($LASTEXITCODE -ne 0 -or -not ($javaVersion -match '^(?:openjdk|java)\s+(\d+)') -or [int]$Matches[1] -lt 21) {
+    throw 'Can Java 21 tro len. Hay kiem tra JAVA_HOME.'
+  }
+
+  $python = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  $pythonSelector = @('-3.12')
+  if (-not $python) {
+    $python = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $pythonSelector = @()
+  }
+  if (-not $python) { throw 'Khong tim thay Python 3.12 64-bit.' }
+  $pythonVersionOk = & $python.Source @pythonSelector -B -c 'import sys; print(sys.version_info[:2] == (3, 12) and sys.maxsize > 2**32)'
+  if ($LASTEXITCODE -ne 0 -or $pythonVersionOk -ne 'True') {
+    throw 'Can Python 3.12 64-bit de setup KALA/E5/FAISS.'
+  }
+
+  Write-Host 'Dang cai dependencies cua backend va admin web...' -ForegroundColor Cyan
+  Invoke-LocalNpm -NpmArguments @('ci', '--include=dev', '--no-audit', '--no-fund')
+
+  $kalaSetup = Join-Path $PSScriptRoot 'personalization\setup_kala.py'
+  $kalaArguments = @()
+  if ($KalaVenv) { $kalaArguments = @('--venv', ([IO.Path]::GetFullPath($KalaVenv))) }
+  & $python.Source @pythonSelector -X utf8 -B $kalaSetup @kalaArguments
+  if ($LASTEXITCODE -ne 0) { throw 'Setup KALA/E5/FAISS da loi. Xem log phia tren.' }
+
+  $parseEnv = "JSON.stringify(require('node:util').parseEnv(require('node:fs').readFileSync(process.argv[1], 'utf8')))"
+  $demoAdminEnv = & $node.Source -p $parseEnv $adminEnvExample
+  if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc cau hinh mau cho admin web.' }
+  foreach ($entry in ($demoAdminEnv | ConvertFrom-Json).PSObject.Properties) {
+    [Environment]::SetEnvironmentVariable($entry.Name, [string]$entry.Value, 'Process')
+  }
+  Write-Host 'Dang build admin web cho Hosting Emulator...' -ForegroundColor Cyan
+  Invoke-LocalNpm -NpmArguments @('run', 'build', '-w', 'admin-web')
+}
+
+$npm = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $npm) {
+  throw 'Khong tim thay npm. Hay cai Node.js 22 va npm truoc khi chay.'
 }
 
 if ($Mobile -and -not (Test-Path -LiteralPath $mobileScript -PathType Leaf)) {
@@ -75,19 +131,42 @@ foreach ($port in $ports) {
   Assert-LocalPortAvailable -Port $port
 }
 
-if (-not (Test-Path -LiteralPath $adminEnvFile)) {
-  Copy-Item -LiteralPath $adminEnvExample -Destination $adminEnvFile
-  Write-Host 'Da tao admin-web/.env.local tu cau hinh emulator mau.' -ForegroundColor Yellow
-}
-
 . (Join-Path $PSScriptRoot 'emulator-env.ps1')
-if (-not (Get-Command java.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+$java = Get-Command java.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $java) {
   throw 'Khong tim thay Java. Hay cai Java 21 tro len va kiem tra JAVA_HOME.'
 }
 
 $processes = [ordered]@{}
+$setupLock = $null
 
 try {
+  if ($SetupAll) {
+    $setupDirectory = Join-Path $repoRoot '.local'
+    New-Item -ItemType Directory -Path $setupDirectory -Force | Out-Null
+    try {
+      $setupLock = [IO.File]::Open((Join-Path $setupDirectory 'setup-all.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    }
+    catch [IO.IOException] {
+      throw 'Khong mo duoc khoa setup. Hay kiem tra co phien setup:all nao dang chay.'
+    }
+    Initialize-LocalSetup
+    foreach ($port in $ports) {
+      Assert-LocalPortAvailable -Port $port
+    }
+  }
+
+  foreach ($binary in @('firebase.cmd', 'tsc.cmd', 'vite.cmd')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "node_modules\.bin\$binary") -PathType Leaf)) {
+      throw 'Chua co dependencies. Hay chay "npm ci" tai thu muc fallEN.'
+    }
+  }
+
+  if (-not (Test-Path -LiteralPath $adminEnvFile)) {
+    Copy-Item -LiteralPath $adminEnvExample -Destination $adminEnvFile
+    Write-Host 'Da tao admin-web/.env.local tu cau hinh emulator mau.' -ForegroundColor Yellow
+  }
+
   Write-Host 'Dang khoi dong Firebase backend va admin web...' -ForegroundColor Cyan
   Write-Host 'Nhan Ctrl+C de dung ca hai.' -ForegroundColor DarkGray
 
@@ -116,6 +195,10 @@ try {
     if (-not $ready) {
       $pendingPorts = @($ports | Where-Object { -not (Test-LocalPort -Port $_) })
       if ($pendingPorts.Count -eq 0) {
+        if ($SetupAll -and -not $Mobile) {
+          Write-Host 'Dang nap du lieu va tai khoan demo vao Firebase Emulator...' -ForegroundColor Cyan
+          Invoke-LocalNpm -NpmArguments @('run', 'seed')
+        }
         $ready = $true
         Write-Host 'Server local da san sang.' -ForegroundColor Green
         Write-Host "Admin:       http://127.0.0.1:$adminPort"
@@ -134,10 +217,13 @@ try {
   }
 }
 finally {
-  Write-Host "`nDang dung backend va admin web..." -ForegroundColor Yellow
+  if ($processes.Count -gt 0) {
+    Write-Host "`nDang dung backend va admin web..." -ForegroundColor Yellow
+  }
   foreach ($process in $processes.Values) {
     if (-not $process.HasExited) {
       & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
     }
   }
+  if ($setupLock) { $setupLock.Dispose() }
 }
