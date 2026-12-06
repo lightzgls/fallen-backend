@@ -46,6 +46,8 @@ const fireWormVictoryXp = 1000;
 async function current(ctx: SurvivalV4Reader, input: Write) {
   const run = await ctx.run(input.runId);
   if (!run) fail("SESSION_NOT_FOUND");
+  const latest = await ctx.latest();
+  if (latest && latest !== run.id) fail("CONFLICT");
   checkVersion(run.version, input.expectedVersion);
   return run;
 }
@@ -62,8 +64,12 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
       store.command(actor, "startSurvivalV4", input, async (ctx) => {
         const latest = await ctx.latest();
         const prior = latest ? await ctx.run(latest) : null;
-        if (prior?.status === "BATTLE" || prior?.status === "CHECKPOINT")
+        if ("runId" in input) {
+          if (prior?.id !== input.runId) fail("CONFLICT");
+          checkVersion(prior.version, input.expectedVersion);
+        } else if (prior?.status === "BATTLE" || prior?.status === "CHECKPOINT") {
           fail("CONFLICT");
+        }
         const pending = await ctx.pendingReviews();
         const stored = new Map(
           pending.misses.map((miss) => [survivalV4SenseKey(miss), miss]),

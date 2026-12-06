@@ -18,10 +18,13 @@ export const getSurvivalV4Input = z
 export const getSurvivalV4SummaryInput = z
   .object({ runId: identifier })
   .strict();
-export const startSurvivalV4Input = z.object({ commandId }).strict();
 export const survivalV4Write = z
   .object({ runId: identifier, commandId, expectedVersion: version })
   .strict();
+export const startSurvivalV4Input = z.union([
+  z.object({ commandId }).strict(),
+  survivalV4Write,
+]);
 export const chooseSurvivalV4ActionInput = survivalV4Write.extend({
   action: z.enum(survivalV4Actions),
   canListen: z.boolean().optional(),

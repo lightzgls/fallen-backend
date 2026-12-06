@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { db, hash } from "../../functions/src/shared/core.js";
@@ -310,7 +311,9 @@ it.skipIf(!callableRoot)(
     };
     const owner = db.doc(`users/${localId}`);
     const history = owner.collection("vocabularyEncounters");
-    expect((await history.get()).size).toBe(12);
+    const sample = JSON.parse(await readFile("tools/dictionary/sample-dictionary.json", "utf8"));
+    const seededCount = sample.words.length;
+    expect((await history.get()).size).toBe(seededCount);
     expect((await owner.collection("wordProgress").get()).empty).toBe(true);
 
     const run = await invoke("startSurvivalV4", { commandId: "demo-start" });
@@ -343,7 +346,7 @@ it.skipIf(!callableRoot)(
     const played = (await ref.get()).data();
     await seed();
     const encounters = await history.get();
-    expect(encounters.size).toBe(12);
+    expect(encounters.size).toBe(seededCount);
     const answered = encounters.docs.find(
       (doc) => doc.get("wordId") === question.wordId,
     );
@@ -1034,6 +1037,27 @@ it.skipIf(!callableRoot || !process.env.SURVIVAL_V4_COUNTER_EMAIL)(
   },
   60_000,
 );
+
+it.skipIf(!callableRoot)("restarts only the current version of an active run", async () => {
+  await resetV4Fixture();
+  const user = await learner();
+  const invoke = (name: string, data: object) => request(name, data, user.idToken);
+  const started = (await invoke("startSurvivalV4", { commandId: "restarter-first" })).result;
+  const retry = { commandId: "restarter-next", runId: started.id, expectedVersion: started.version };
+  const stale = await invoke("startSurvivalV4", {
+    ...retry, commandId: "restarter-stale", expectedVersion: started.version + 1,
+  });
+  expect(stale.error?.details?.code).toBe("CONFLICT");
+  const next = (await invoke("startSurvivalV4", retry)).result;
+  expect(next.id).not.toBe(started.id);
+  expect(next.wins).toBe(0);
+  expect((await invoke("startSurvivalV4", retry)).result).toEqual(next);
+  expect((await invoke("getSurvivalV4", {})).result).toEqual({ run: next });
+  const updateOld = await invoke("chooseSurvivalV4Upgrade", {
+    ...retry, commandId: "restarter-old-upgrade", upgradeId: started.draft.options[0].id,
+  });
+  expect(updateOld.error?.details?.code).toBe("CONFLICT");
+});
 
 it.skipIf(!callableRoot)(
   "authenticates, restores, grades and commits one answer under a racing retry",
