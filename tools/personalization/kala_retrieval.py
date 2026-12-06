@@ -6,9 +6,12 @@ from hashlib import file_digest
 from itertools import batched, islice
 import json
 from pathlib import Path
+from shutil import copyfileobj
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+from zipfile import ZipFile
 
 from compare_retrieval import passage
 from e5_retrieval import BATCH_SIZE, E5Encoder, MODEL_ID, MODEL_REVISION
@@ -19,6 +22,11 @@ LOCAL = ROOT.parents[1] / ".local"
 DEFAULT_DATASET = ROOT / "data" / "kala-tu-dien-day-du-v2"
 DEFAULT_MODEL = LOCAL / "models" / f"multilingual-e5-base-{MODEL_REVISION}"
 DEFAULT_INDEX = LOCAL / "kala-e5-index-v2"
+INDEX_URL = (
+    "https://github.com/lightzgls/fallen-backend/releases/download/"
+    "kala-faiss-v2/kala-e5-index-v2.zip"
+)
+INDEX_SHA256 = "066fb6918b7307a77e6ea6d0112d59020aab767ab6a3e6923273e14ec8b1626f"
 MODEL = {"id": MODEL_ID, "revision": MODEL_REVISION}
 MODEL_FILES = {
     "config.json": "9dab198f24c8c0879e481cf7822005d5ecbceedbacb390ffafa594e28d31bac4",
@@ -62,6 +70,44 @@ def download(args):
         )
         check_model(args.model_path)
     print(args.model_path.resolve())
+
+
+def download_index(args):
+    destination = args.index_dir.resolve()
+    if destination.exists():
+        raise ValueError(f"Index directory already exists: {destination}. Use it or choose a new --index-dir.")
+    sources = {
+        filename: sha256(args.dataset / filename)
+        for filename in ("manifest.review.json", "goi-y.jsonl")
+    }
+    report = json.loads((args.dataset / "bao-cao.json").read_text(encoding="utf-8"))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with TemporaryDirectory(prefix=".kala-index-download-", dir=destination.parent) as temporary:
+        folder = Path(temporary)
+        archive_path = folder / "kala-e5-index-v2.zip"
+        print("Downloading the prebuilt KALA FAISS index...", file=sys.stderr, flush=True)
+        with urlopen(INDEX_URL, timeout=120) as response, archive_path.open("wb") as stream:
+            copyfileobj(response, stream, length=1024 * 1024)
+        if sha256(archive_path) != INDEX_SHA256:
+            raise ValueError("Downloaded index failed SHA-256 verification")
+
+        staged = folder / "index"
+        expected_files = {"index.json", "meanings.faiss", "senses.sqlite"}
+        with ZipFile(archive_path) as archive:
+            names = archive.namelist()
+            if len(names) != len(expected_files) or set(names) != expected_files:
+                raise ValueError("Unexpected files in the FAISS archive")
+            metadata = json.loads(archive.read("index.json"))
+            if (metadata.get("schemaVersion") != 1 or metadata.get("model") != MODEL
+                    or metadata.get("sourceSha256") != sources or metadata.get("limit") is not None
+                    or metadata.get("dictionaryReleaseId") != report["dictionaryReleaseId"]
+                    or metadata.get("meaningCount") != report["meanings"]):
+                raise ValueError("The published index does not match this KALA dataset or E5 revision")
+            archive.extractall(staged)
+        staged.rename(destination)
+
+    print(json.dumps({"indexDir": str(destination), "meaningCount": metadata["meaningCount"], "model": MODEL}))
 
 
 def joined_senses(manifest, labels_path):
@@ -218,16 +264,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     download_parser = commands.add_parser("download", help="Download and verify the pinned E5 snapshot")
+    download_index_parser = commands.add_parser(
+        "download-index", help="Download and verify the prebuilt KALA FAISS index",
+    )
     verify_parser = commands.add_parser("verify", help="Check that the complete KALA dataset and pinned E5 snapshot are present")
     build_parser = commands.add_parser("build", help="Build one FAISS vector per KALA meaning")
     search_parser = commands.add_parser("search", help="Run E5 similarity search against a built index")
     for command in (download_parser, verify_parser, build_parser, search_parser):
         command.add_argument("--model-path", type=Path, default=DEFAULT_MODEL)
-    for command in (build_parser, search_parser):
+    for command in (download_index_parser, build_parser, search_parser):
         command.add_argument("--index-dir", type=Path, default=DEFAULT_INDEX)
+    for command in (build_parser, search_parser):
         command.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
 
     download_parser.set_defaults(run=download)
+    download_index_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    download_index_parser.set_defaults(run=download_index)
     verify_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     verify_parser.set_defaults(run=verify)
     build_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)

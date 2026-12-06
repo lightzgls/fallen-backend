@@ -100,20 +100,25 @@ KALA_PYTHON="./.local/kala-venv/bin/python"
 
 `verify` phải báo `wordCount: 111881`, `meaningCount: 254019` và model revision `d13f1b27baf31030b7fd040960d60d909913633f`. Lệnh kiểm tra đủ tệp của bản KALA, ghép từng nghĩa với nhãn theo ID và xác minh checksum model. Có thể chạy kiểm tra này offline sau khi tải xong.
 
-### 3. Tạo index FAISS và truy vấn
+### 3. Tải index FAISS dựng sẵn và truy vấn
 
-Thử với 64 nghĩa trước để kiểm tra E5 và FAISS trên máy. Ví dụ PowerShell bên dưới dùng biến `$KalaPython` từ bước 2. Trên Linux hoặc macOS, dùng `"$KALA_PYTHON"` ở đầu mỗi lệnh thay cho `& $KalaPython`.
-
-```powershell
-& $KalaPython -B tools/personalization/kala_retrieval.py build --limit 64 --index-dir .local/kala-e5-smoke
-& $KalaPython -B tools/personalization/kala_retrieval.py search "cách dùng từ a" --index-dir .local/kala-e5-smoke --top-k 5
-```
-
-Khi truy vấn thử trả JSON có `results`, tạo index toàn bộ và truy vấn trên index đó.
+Index đã có đủ 254.019 nghĩa trong bản KALA v2, mỗi nghĩa có một vector 768 chiều. Ví dụ PowerShell bên dưới dùng `$KalaPython` từ bước 2. Trên Linux hoặc macOS, dùng `"$KALA_PYTHON"` ở đầu mỗi lệnh thay cho `& $KalaPython`.
 
 ```powershell
-& $KalaPython -B tools/personalization/kala_retrieval.py build
+& $KalaPython -B tools/personalization/kala_retrieval.py download-index
 & $KalaPython -B tools/personalization/kala_retrieval.py search "từ vựng khi gọi món ở nhà hàng" --top-k 10
 ```
 
-Lượt build đầy đủ báo `meaningCount: 254019` và ghi vào `.local/kala-e5-index-v2`. Riêng vector chiếm khoảng 744 MiB. Quá trình mã hóa toàn bộ trên CPU có thể mất nhiều thời gian. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể hạ `--batch-size` nếu thiếu RAM. Dùng lại index đã tạo cho các lần `search` sau, hoặc chọn `--index-dir` mới nếu cần build lại.
+Lệnh `download-index` đối chiếu SHA-256 của ZIP, phiên bản E5 và checksum của `manifest.review.json` cùng `goi-y.jsonl`. Khi khớp, lệnh giải nén vào `.local/kala-e5-index-v2`. Các lần `search` sau dùng lại index này và model đã tải ở bước 2. [Tải ZIP từ GitHub Release](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip) · [SHA-256](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip.sha256)
+
+Nếu tải ZIP bằng trình duyệt, hãy đối chiếu checksum rồi giải nén `index.json`, `meanings.faiss` và `senses.sqlite` vào `.local/kala-e5-index-v2`. Nếu thư mục này đang chứa một index khác, có thể tải vào thư mục mới bằng `--index-dir` rồi truyền cùng đường dẫn đó khi chạy `search`.
+
+### Tạo lại index khi bộ từ điển thay đổi
+
+Khi cập nhật bộ từ điển, dùng `build` với `--dataset` trỏ tới bản đã format và `--index-dir` trỏ tới thư mục mới. Ví dụ dưới đây tạo lại index từ KALA v2 trong repo.
+
+```powershell
+& $KalaPython -B tools/personalization/kala_retrieval.py build --index-dir .local/kala-e5-rebuilt
+```
+
+Lượt build KALA v2 báo `meaningCount: 254019`. Riêng vector chiếm khoảng 744 MiB. Quá trình mã hóa toàn bộ trên CPU có thể mất nhiều thời gian. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể hạ `--batch-size` nếu thiếu RAM.
