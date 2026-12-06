@@ -17,6 +17,20 @@ Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng b
 
 Để chạy bộ từ điển KALA v2 và model E5 + FAISS trên máy mới, xem [hướng dẫn setup](tools/personalization/data/kala-tu-dien-day-du-v2/README.md#setup-trên-máy-mới).
 
+## Setup toàn bộ fallEN trên Windows
+
+Sau khi clone nhánh `feat/ml-01b-kala-topic-pilot`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể.
+
+```powershell
+npm.cmd run setup:all
+```
+
+Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS cùng một truy vấn mẫu, build web admin, khởi động Firebase Emulator và Vite, rồi nạp dữ liệu và tài khoản demo vào `demo-fallen`. Web admin dùng cấu hình emulator mẫu trong phiên này. Script tạo `admin-web/.env.local` từ file mẫu khi cần và giữ cấu hình cá nhân đã có trong file đó.
+
+Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` nếu muốn dùng môi trường Python riêng.
+
+Để mở cả Android debug, đặt repo `fallen-mobile` cạnh `fallEN`, bật emulator hoặc kết nối thiết bị đã bật USB debugging, rồi chạy `npm.cmd run setup:all -- -Mobile`. Có thể thêm `-Serial` để chọn thiết bị.
+
 ## Chạy local trên Windows
 
 Cần Node.js 22, npm và Java 21 trở lên. Kiểm tra cuối chạy trên Node22.23.4 và Android Studio JBR25; Functions triển khai dùng Node22. Không dùng project production cho seed/test.
