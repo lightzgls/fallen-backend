@@ -54,19 +54,66 @@ python -B tools/personalization/export-kala-learning.py --converted .local/kala-
 
 Thay đường dẫn theo workspace của bạn. `--converted` trỏ tới thư mục đầu ra từ [trình chuyển đổi KALA](../../../../docs/kala-conversion.md), `--reference` trỏ tới snapshot EnglishCue, `--pilot` trỏ tới thư mục chứa `goi-y.csv` của lượt thử E5 và `--essential` trỏ tới danh sách từ thiết yếu từ nguồn KALA. `--output` phải là một thư mục mới. Script đọc danh mục 18 chủ đề từ `tools/personalization/kala-topics.json`.
 
-## Tạo index FAISS và truy vấn bằng E5
+## Setup trên máy mới
 
-Chạy từ thư mục gốc của repo bằng Python 3.12.
+Cần Git, Python 3.12 64-bit và kết nối tới GitHub, PyPI và Hugging Face trong lần cài đầu. Hướng dẫn dùng CPU trên Windows x64, Linux có glibc 2.28 trở lên hoặc macOS 15 trở lên trên Apple Silicon. Dành vài GB trống cho môi trường Python, khoảng 1,1 GB trọng số E5 và index FAISS. Các bước này chạy độc lập với Firebase.
 
-```powershell
-python -m pip install -r tools/personalization/requirements-retrieval.txt
-python -B tools/personalization/kala_retrieval.py download
-python -B tools/personalization/kala_retrieval.py build
-python -B tools/personalization/kala_retrieval.py search "từ vựng khi gọi món ở nhà hàng" --top-k 10
+### 1. Clone repo và dữ liệu KALA
+
+```sh
+git clone --depth 1 --branch feat/ml-01b-kala-topic-pilot https://github.com/lightzgls/fallen-backend.git
+cd fallen-backend
 ```
 
-Lệnh `download` tải khoảng 1,1 GB từ snapshot [Multilingual E5 Base đã ghim](https://huggingface.co/intfloat/multilingual-e5-base/tree/d13f1b27baf31030b7fd040960d60d909913633f) và kiểm tra SHA-256 của từng tệp. Nếu đã có đúng snapshot, truyền cùng một `--model-path` cho cả ba lệnh để dùng lại. Sau khi có model, `build` và `search` chạy offline.
+Git tải sẵn bản KALA v2 trong `tools/personalization/data/kala-tu-dien-day-du-v2/`. Hai tệp mà model dùng là `manifest.review.json` và `goi-y.jsonl`. Nếu đã clone repo, chạy `git fetch origin` rồi chuyển sang `feat/ml-01b-kala-topic-pilot` và cập nhật nhánh trước khi tiếp tục.
 
-Lệnh `build` ghép `manifest.review.json` với `goi-y.jsonl` theo `wordId` và `meaningId`. Mặc định nó tạo một vector 768 chiều cho mỗi nghĩa. Thư mục `.local/kala-e5-index-v2` chứa index FAISS, SQLite ánh xạ kết quả về nghĩa từ và metadata ghi phiên bản model cùng SHA-256 của dữ liệu đầu vào. Index toàn bộ có khoảng 744 MiB vector. Chuẩn bị thêm chỗ đĩa và RAM cho model và SQLite. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể chỉ định `--device cpu` hoặc điều chỉnh `--batch-size`.
+### 2. Cài Python dependencies, tải model và kiểm tra
 
-Để chạy thử nhanh, tạo một index riêng bằng `build --limit 64 --index-dir .local/kala-e5-smoke` rồi truyền cùng `--index-dir` cho `search`. Lệnh trả JSON gồm điểm tương đồng, mã từ, mã nghĩa, nội dung và nhãn đang chờ duyệt. Có thể dùng `--output ket-qua.json` để ghi kết quả UTF-8.
+**Windows PowerShell**
+
+Môi trường Python nằm dưới `%LOCALAPPDATA%` để hạn chế lỗi đường dẫn dài khi pip giải nén PyTorch. Nên clone repo vào thư mục ngắn, chẳng hạn `C:\Users\<tên-bạn>\src\fallen-backend`.
+
+```powershell
+$KalaVenv = Join-Path $env:LOCALAPPDATA "fallen-kala\venv312"
+py -3.12 -m venv $KalaVenv
+$KalaPython = Join-Path $KalaVenv "Scripts\python.exe"
+& $KalaPython -m pip install -r tools/personalization/requirements-retrieval.txt
+& $KalaPython -m pip check
+& $KalaPython -B tools/personalization/kala_retrieval.py download
+& $KalaPython -B tools/personalization/kala_retrieval.py verify
+```
+
+**Linux và macOS**
+
+```sh
+python3.12 -m venv .local/kala-venv
+KALA_PYTHON="./.local/kala-venv/bin/python"
+# Trên Linux, cài bản CPU của PyTorch trước. Bỏ qua dòng này trên macOS.
+"$KALA_PYTHON" -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+"$KALA_PYTHON" -m pip install -r tools/personalization/requirements-retrieval.txt
+"$KALA_PYTHON" -m pip check
+"$KALA_PYTHON" -B tools/personalization/kala_retrieval.py download
+"$KALA_PYTHON" -B tools/personalization/kala_retrieval.py verify
+```
+
+`download` lấy [Multilingual E5 Base tại commit đã ghim](https://huggingface.co/intfloat/multilingual-e5-base/tree/d13f1b27baf31030b7fd040960d60d909913633f) vào `.local/models/` và kiểm tra SHA-256 từng tệp. Có thể chạy lại nếu tải gián đoạn. Nếu đã có snapshot, truyền cùng một `--model-path` cho các lệnh.
+
+`verify` phải báo `wordCount: 111881`, `meaningCount: 254019` và model revision `d13f1b27baf31030b7fd040960d60d909913633f`. Lệnh kiểm tra đủ tệp của bản KALA, ghép từng nghĩa với nhãn theo ID và xác minh checksum model. Có thể chạy kiểm tra này offline sau khi tải xong.
+
+### 3. Tạo index FAISS và truy vấn
+
+Thử với 64 nghĩa trước để kiểm tra E5 và FAISS trên máy. Ví dụ PowerShell bên dưới dùng biến `$KalaPython` từ bước 2. Trên Linux hoặc macOS, dùng `"$KALA_PYTHON"` ở đầu mỗi lệnh thay cho `& $KalaPython`.
+
+```powershell
+& $KalaPython -B tools/personalization/kala_retrieval.py build --limit 64 --index-dir .local/kala-e5-smoke
+& $KalaPython -B tools/personalization/kala_retrieval.py search "cách dùng từ a" --index-dir .local/kala-e5-smoke --top-k 5
+```
+
+Khi truy vấn thử trả JSON có `results`, tạo index toàn bộ và truy vấn trên index đó.
+
+```powershell
+& $KalaPython -B tools/personalization/kala_retrieval.py build
+& $KalaPython -B tools/personalization/kala_retrieval.py search "từ vựng khi gọi món ở nhà hàng" --top-k 10
+```
+
+Lượt build đầy đủ báo `meaningCount: 254019` và ghi vào `.local/kala-e5-index-v2`. Riêng vector chiếm khoảng 744 MiB. Quá trình mã hóa toàn bộ trên CPU có thể mất nhiều thời gian. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể hạ `--batch-size` nếu thiếu RAM. Dùng lại index đã tạo cho các lần `search` sau, hoặc chọn `--index-dir` mới nếu cần build lại.

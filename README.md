@@ -15,6 +15,8 @@ Backend phục vụ Android và web admin React/TypeScript/Vite theo ba tab tài
 
 Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng backend](docs/backend-layers.md), [tổ chức module](docs/code-organization.md), [biên bản review độc lập](tests/review-record.md) và [bằng chứng nghiệm thu](docs/validation.md). Source thiết kế ở thư mục `fallen-design/` bên cạnh repo; Google Docs/Figma được liên kết trong contract.
 
+Để chạy bộ từ điển KALA v2 và model E5 + FAISS trên máy mới, xem [hướng dẫn setup](tools/personalization/data/kala-tu-dien-day-du-v2/README.md#setup-trên-máy-mới).
+
 ## Chạy local trên Windows
 
 Cần Node.js 22, npm và Java 21 trở lên. Kiểm tra cuối chạy trên Node22.23.4 và Android Studio JBR25; Functions triển khai dùng Node22. Không dùng project production cho seed/test.

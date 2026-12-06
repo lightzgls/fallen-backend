@@ -85,6 +85,41 @@ def joined_senses(manifest, labels_path):
             }
 
 
+def verify(args):
+    dataset = args.dataset
+    expected_files = (
+        "manifest.review.json", "goi-y.jsonl", "bao-cao.json",
+        "conversion-report.json", "supplemental.jsonl", "rejected.jsonl",
+    )
+    missing = [name for name in expected_files if not (dataset / name).is_file()]
+    if missing:
+        raise ValueError(f"Missing KALA files in {dataset}: {', '.join(missing)}")
+
+    report = json.loads((dataset / "bao-cao.json").read_text(encoding="utf-8"))
+    manifest = json.loads((dataset / "manifest.review.json").read_text(encoding="utf-8"))
+    word_count = len(manifest["words"])
+    if manifest["releaseId"] != report["dictionaryReleaseId"] or word_count != report["words"]:
+        raise ValueError("KALA manifest does not match its dataset report")
+
+    seen = set()
+    with closing(joined_senses(manifest, dataset / "goi-y.jsonl")) as senses:
+        for sense in senses:
+            meaning_id = sense["meaningId"]
+            if meaning_id in seen or not sense["topicIds"] or not sense["cefr"]:
+                raise ValueError(f"Duplicate meaning or incomplete labels at {meaning_id}")
+            seen.add(meaning_id)
+    if not seen or len(seen) != report["meanings"]:
+        raise ValueError("KALA meaning count does not match its dataset report")
+
+    check_model(args.model_path)
+    print(json.dumps({
+        "dictionaryReleaseId": manifest["releaseId"],
+        "wordCount": word_count,
+        "meaningCount": len(seen),
+        "model": MODEL,
+    }))
+
+
 def build(args):
     import faiss
 
@@ -183,15 +218,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     download_parser = commands.add_parser("download", help="Download and verify the pinned E5 snapshot")
+    verify_parser = commands.add_parser("verify", help="Check that the complete KALA dataset and pinned E5 snapshot are present")
     build_parser = commands.add_parser("build", help="Build one FAISS vector per KALA meaning")
     search_parser = commands.add_parser("search", help="Run E5 similarity search against a built index")
-    for command in (download_parser, build_parser, search_parser):
+    for command in (download_parser, verify_parser, build_parser, search_parser):
         command.add_argument("--model-path", type=Path, default=DEFAULT_MODEL)
     for command in (build_parser, search_parser):
         command.add_argument("--index-dir", type=Path, default=DEFAULT_INDEX)
         command.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
 
     download_parser.set_defaults(run=download)
+    verify_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    verify_parser.set_defaults(run=verify)
     build_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     build_parser.add_argument("--batch-size", type=positive_int, default=BATCH_SIZE)
     build_parser.add_argument("--limit", type=positive_int, help="Index the first N meanings for a quick check")
