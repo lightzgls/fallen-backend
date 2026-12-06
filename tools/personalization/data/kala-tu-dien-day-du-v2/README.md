@@ -67,51 +67,38 @@ cd fallen-backend
 
 Git tải sẵn bản KALA v2 trong `tools/personalization/data/kala-tu-dien-day-du-v2/`. Hai tệp mà model dùng là `manifest.review.json` và `goi-y.jsonl`. Nếu đã clone repo, chạy `git fetch origin` rồi chuyển sang `feat/ml-01b-kala-topic-pilot` và cập nhật nhánh trước khi tiếp tục.
 
-### 2. Cài Python dependencies, tải model và kiểm tra
+### 2. Chạy một lệnh setup
 
 **Windows PowerShell**
 
-Môi trường Python nằm dưới `%LOCALAPPDATA%` để hạn chế lỗi đường dẫn dài khi pip giải nén PyTorch. Nên clone repo vào thư mục ngắn, chẳng hạn `C:\Users\<tên-bạn>\src\fallen-backend`.
-
 ```powershell
-$KalaVenv = Join-Path $env:LOCALAPPDATA "fallen-kala\venv312"
-py -3.12 -m venv $KalaVenv
-$KalaPython = Join-Path $KalaVenv "Scripts\python.exe"
-& $KalaPython -m pip install -r tools/personalization/requirements-retrieval.txt
-& $KalaPython -m pip check
-& $KalaPython -B tools/personalization/kala_retrieval.py download
-& $KalaPython -B tools/personalization/kala_retrieval.py verify
+py -3.12 -X utf8 -B tools/personalization/setup_kala.py
 ```
 
 **Linux và macOS**
 
 ```sh
-python3.12 -m venv .local/kala-venv
-KALA_PYTHON="./.local/kala-venv/bin/python"
-# Trên Linux, cài bản CPU của PyTorch trước. Bỏ qua dòng này trên macOS.
-"$KALA_PYTHON" -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-"$KALA_PYTHON" -m pip install -r tools/personalization/requirements-retrieval.txt
-"$KALA_PYTHON" -m pip check
-"$KALA_PYTHON" -B tools/personalization/kala_retrieval.py download
-"$KALA_PYTHON" -B tools/personalization/kala_retrieval.py verify
+python3.12 -X utf8 -B tools/personalization/setup_kala.py
 ```
 
-`download` lấy [Multilingual E5 Base tại commit đã ghim](https://huggingface.co/intfloat/multilingual-e5-base/tree/d13f1b27baf31030b7fd040960d60d909913633f) vào `.local/models/` và kiểm tra SHA-256 từng tệp. Có thể chạy lại nếu tải gián đoạn. Nếu đã có snapshot, truyền cùng một `--model-path` cho các lệnh.
+Lệnh kiểm tra đủ **111.881 mục từ và 254.019 nghĩa** của KALA, cài dependencies trong môi trường Python riêng, tải đúng snapshot E5 rồi tải index FAISS dựng sẵn. Lệnh in năm kết quả cho truy vấn thử tiếng Việt và báo `KALA setup complete.` khi tìm kiếm thành công.
 
-`verify` phải báo `wordCount: 111881`, `meaningCount: 254019` và model revision `d13f1b27baf31030b7fd040960d60d909913633f`. Lệnh kiểm tra đủ tệp của bản KALA, ghép từng nghĩa với nhãn theo ID và xác minh checksum model. Có thể chạy kiểm tra này offline sau khi tải xong.
+Chạy lại cùng lệnh sẽ dùng lại môi trường Python, các tệp model đã khớp SHA-256 và index tương thích. Model nằm trong `.local/models/` và index nằm trong `.local/kala-e5-index-v2`. Trên Windows, môi trường Python nằm tại `%LOCALAPPDATA%\fallen-kala\venv312` để tránh đường dẫn dài khi pip giải nén PyTorch. Trên Linux và macOS, môi trường nằm trong `.local/kala-venv`.
 
-### 3. Tải index FAISS dựng sẵn và truy vấn
+Dùng `--venv` khi cần chọn thư mục môi trường Python riêng. Nếu thư mục index mặc định đang chứa bản khác, dùng `--index-dir .local/kala-e5-v2-may-moi` để cài vào thư mục mới. Truyền cùng `--index-dir` khi chạy `search` sau đó.
 
-Index đã có đủ 254.019 nghĩa trong bản KALA v2, mỗi nghĩa có một vector 768 chiều. Ví dụ PowerShell bên dưới dùng `$KalaPython` từ bước 2. Trên Linux hoặc macOS, dùng `"$KALA_PYTHON"` ở đầu mỗi lệnh thay cho `& $KalaPython`.
+### Dùng từng lệnh riêng
+
+Trên Windows PowerShell, lấy đường dẫn Python từ môi trường setup rồi chạy lệnh sau. Trên Linux hoặc macOS, thay `& $KalaPython` ở đầu mỗi lệnh bằng `./.local/kala-venv/bin/python`.
 
 ```powershell
-& $KalaPython -B tools/personalization/kala_retrieval.py download-index
-& $KalaPython -B tools/personalization/kala_retrieval.py search "từ vựng khi gọi món ở nhà hàng" --top-k 10
+$KalaPython = Join-Path $env:LOCALAPPDATA "fallen-kala\venv312\Scripts\python.exe"
+& $KalaPython -B tools/personalization/kala_retrieval.py search "ảnh hưởng của thời tiết đến du lịch" --top-k 10
 ```
 
-Lệnh `download-index` đối chiếu SHA-256 của ZIP, phiên bản E5 và checksum của `manifest.review.json` cùng `goi-y.jsonl`. Khi khớp, lệnh giải nén vào `.local/kala-e5-index-v2`. Các lần `search` sau dùng lại index này và model đã tải ở bước 2. [Tải ZIP từ GitHub Release](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip) · [SHA-256](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip.sha256)
+Các lệnh `download`, `verify` và `download-index` cũng có thể chạy riêng. `download` lấy [Multilingual E5 Base tại commit đã ghim](https://huggingface.co/intfloat/multilingual-e5-base/tree/d13f1b27baf31030b7fd040960d60d909913633f). `download-index` kiểm tra SHA-256 của ZIP và đối chiếu metadata với từ điển đang dùng. [Tải ZIP từ GitHub Release](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip) · [SHA-256](https://github.com/lightzgls/fallen-backend/releases/download/kala-faiss-v2/kala-e5-index-v2.zip.sha256)
 
-Nếu tải ZIP bằng trình duyệt, hãy đối chiếu checksum rồi giải nén `index.json`, `meanings.faiss` và `senses.sqlite` vào `.local/kala-e5-index-v2`. Nếu thư mục này đang chứa một index khác, có thể tải vào thư mục mới bằng `--index-dir` rồi truyền cùng đường dẫn đó khi chạy `search`.
+Nếu tải ZIP bằng trình duyệt, hãy đối chiếu checksum rồi giải nén `index.json`, `meanings.faiss` và `senses.sqlite` vào `.local/kala-e5-index-v2`.
 
 ### Tạo lại index khi bộ từ điển thay đổi
 

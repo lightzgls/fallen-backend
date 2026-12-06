@@ -27,6 +27,7 @@ INDEX_URL = (
     "kala-faiss-v2/kala-e5-index-v2.zip"
 )
 INDEX_SHA256 = "066fb6918b7307a77e6ea6d0112d59020aab767ab6a3e6923273e14ec8b1626f"
+INDEX_FILES = ("index.json", "meanings.faiss", "senses.sqlite")
 MODEL = {"id": MODEL_ID, "revision": MODEL_REVISION}
 MODEL_FILES = {
     "config.json": "9dab198f24c8c0879e481cf7822005d5ecbceedbacb390ffafa594e28d31bac4",
@@ -72,15 +73,39 @@ def download(args):
     print(args.model_path.resolve())
 
 
+def full_index_metadata(dataset):
+    report = json.loads((dataset / "bao-cao.json").read_text(encoding="utf-8"))
+    return {
+        "schemaVersion": 1,
+        "model": MODEL,
+        "sourceSha256": {
+            filename: sha256(dataset / filename)
+            for filename in ("manifest.review.json", "goi-y.jsonl")
+        },
+        "dictionaryReleaseId": report["dictionaryReleaseId"],
+        "meaningCount": report["meanings"],
+        "limit": None,
+    }
+
+
+def check_index_metadata(metadata, expected):
+    if any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError("The index does not match this KALA dataset or E5 revision")
+
+
+def verify_installed_index(index_dir, dataset):
+    missing = [name for name in INDEX_FILES if not (index_dir / name).is_file()]
+    if missing:
+        raise ValueError(f"Missing FAISS files in {index_dir}: {', '.join(missing)}. Choose a new --index-dir.")
+    metadata = json.loads((index_dir / "index.json").read_text(encoding="utf-8"))
+    check_index_metadata(metadata, full_index_metadata(dataset))
+
+
 def download_index(args):
     destination = args.index_dir.resolve()
     if destination.exists():
         raise ValueError(f"Index directory already exists: {destination}. Use it or choose a new --index-dir.")
-    sources = {
-        filename: sha256(args.dataset / filename)
-        for filename in ("manifest.review.json", "goi-y.jsonl")
-    }
-    report = json.loads((args.dataset / "bao-cao.json").read_text(encoding="utf-8"))
+    expected = full_index_metadata(args.dataset)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(prefix=".kala-index-download-", dir=destination.parent) as temporary:
@@ -93,17 +118,12 @@ def download_index(args):
             raise ValueError("Downloaded index failed SHA-256 verification")
 
         staged = folder / "index"
-        expected_files = {"index.json", "meanings.faiss", "senses.sqlite"}
         with ZipFile(archive_path) as archive:
             names = archive.namelist()
-            if len(names) != len(expected_files) or set(names) != expected_files:
+            if len(names) != len(INDEX_FILES) or set(names) != set(INDEX_FILES):
                 raise ValueError("Unexpected files in the FAISS archive")
             metadata = json.loads(archive.read("index.json"))
-            if (metadata.get("schemaVersion") != 1 or metadata.get("model") != MODEL
-                    or metadata.get("sourceSha256") != sources or metadata.get("limit") is not None
-                    or metadata.get("dictionaryReleaseId") != report["dictionaryReleaseId"]
-                    or metadata.get("meaningCount") != report["meanings"]):
-                raise ValueError("The published index does not match this KALA dataset or E5 revision")
+            check_index_metadata(metadata, expected)
             archive.extractall(staged)
         staged.rename(destination)
 
@@ -131,8 +151,7 @@ def joined_senses(manifest, labels_path):
             }
 
 
-def verify(args):
-    dataset = args.dataset
+def verify_dataset(dataset):
     expected_files = (
         "manifest.review.json", "goi-y.jsonl", "bao-cao.json",
         "conversion-report.json", "supplemental.jsonl", "rejected.jsonl",
@@ -157,13 +176,17 @@ def verify(args):
     if not seen or len(seen) != report["meanings"]:
         raise ValueError("KALA meaning count does not match its dataset report")
 
-    check_model(args.model_path)
-    print(json.dumps({
+    return {
         "dictionaryReleaseId": manifest["releaseId"],
         "wordCount": word_count,
         "meaningCount": len(seen),
-        "model": MODEL,
-    }))
+    }
+
+
+def verify(args):
+    stats = verify_dataset(args.dataset)
+    check_model(args.model_path)
+    print(json.dumps({**stats, "model": MODEL}))
 
 
 def build(args):
