@@ -1,6 +1,5 @@
-import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createInterface } from "node:readline";
+import { z } from "zod";
 import { db } from "../../functions/src/infrastructure/firebase/runtime.js";
 import { normalizeKey } from "../../functions/src/domain/dictionary/search-key.js";
 import { hash } from "../../functions/src/shared/values.js";
@@ -8,118 +7,123 @@ import {
   learningCatalogSchema,
   type TopicCandidate,
 } from "../../functions/src/contracts/learning/topic-catalog.js";
-import { cefrLevelSchema } from "../../functions/src/contracts/learning/topic-recommendations.js";
+import {
+  cefrLevelSchema,
+  vocabularyLevels,
+} from "../../functions/src/contracts/learning/topic-recommendations.js";
 import type { DictionaryManifest } from "./manifest.js";
 
-type Label = {
-  wordId: string;
-  meaningId: string;
-  cefr: TopicCandidate["cefr"];
-  topicIds: string[];
-  topicSource: string;
-  topicCandidates: { id: string; score: number }[];
-};
+const coreSchema = z.array(
+  z.tuple([
+    z.string(),
+    cefrLevelSchema,
+    z.array(z.tuple([z.string(), z.string()])).length(10),
+  ]),
+);
 
-// The offline API returns a whole pack. Keep each local pack small enough for Android.
-const perLevelLimit = 40;
+export async function loadKalaTopicCore() {
+  const source = await readFile(
+    new URL("../personalization/kala-local-topic-core.json", import.meta.url),
+    "utf8",
+  );
+  return {
+    edition: hash(source).slice(0, 24),
+    groups: coreSchema.parse(JSON.parse(source)),
+  };
+}
 
 export async function seedLocalKalaTopics(
   releaseId: string,
   manifest: DictionaryManifest,
+  core: Awaited<ReturnType<typeof loadKalaTopicCore>>,
 ) {
   const topicFile = new URL(
     "../personalization/kala-topics.json",
     import.meta.url,
   );
-  const labelFile = new URL(
-    "../personalization/data/kala-tu-dien-day-du-v2/goi-y.jsonl",
-    import.meta.url,
-  );
   const topics = (
     JSON.parse(await readFile(topicFile, "utf8")) as [string, string][]
   ).map(([id, title]) => ({ id, title }));
-  const topicIds = new Set(topics.map(({ id }) => id));
-  const buckets = new Map<
-    string,
-    { label: Label; topicId: string; score: number; rank: number }[]
-  >();
-  const lines = createInterface({
-    input: createReadStream(labelFile),
-    crlfDelay: Infinity,
-  });
-  for await (const line of lines) {
-    if (!line) continue;
-    const label = JSON.parse(line) as Label;
-    if (!cefrLevelSchema.safeParse(label.cefr).success) continue;
-    for (const topicId of label.topicIds) {
-      if (!topicIds.has(topicId)) continue;
-      const score =
-        label.topicCandidates.find(({ id }) => id === topicId)?.score ?? 0;
-      const rank =
-        score +
-        (label.topicSource === "e5_pilot"
-          ? 2
-          : label.topicSource === "lexical_draft"
-            ? 1
-            : 0);
-      const key = `${topicId}:${label.cefr}`;
-      const bucket = buckets.get(key) ?? [];
-      if (bucket.length === perLevelLimit && rank <= bucket[0].rank) continue;
-      bucket.push({ label, topicId, score, rank });
-      bucket.sort((a, b) => a.rank - b.rank);
-      if (bucket.length > perLevelLimit) bucket.shift();
-      buckets.set(key, bucket);
+  const expected = new Set(
+    topics.flatMap(({ id }) =>
+      vocabularyLevels.map((level) => `${id}:${level}`),
+    ),
+  );
+  const selected = new Set(
+    core.groups.flatMap(([, , entries]) => entries.map(([, id]) => id)),
+  );
+  const spellings = new Map<string, string>();
+  for (const word of manifest.words) {
+    for (const meaning of word.meanings) {
+      if (selected.has(meaning.id)) spellings.set(meaning.id, word.spelling);
     }
   }
 
-  const selected = [...buckets.values()].flat();
-  const spellings = new Map(
-    manifest.words.map(({ wordId, spelling }) => [wordId, spelling]),
-  );
   const release = db.doc(`dictionaryReleases/${releaseId}`);
-  const ids = [...new Set(selected.map(({ label }) => label.wordId))];
   const canonical = new Map<string, string>();
-  for (let offset = 0; offset < ids.length; offset += 200) {
-    const group = ids.slice(offset, offset + 200);
-    const refs = group.map((id) => {
-      const spelling = spellings.get(id);
-      if (!spelling) throw new Error(`Missing KALA headword ${id}.`);
-      return release.collection("keys").doc(hash(normalizeKey(spelling)));
-    });
-    const keys = await db.getAll(...refs, { fieldMask: ["wordId"] });
+  const headwords = [...new Set(spellings.values())];
+  for (let offset = 0; offset < headwords.length; offset += 200) {
+    const group = headwords.slice(offset, offset + 200);
+    const keys = await db.getAll(
+      ...group.map((spelling) =>
+        release.collection("keys").doc(hash(normalizeKey(spelling))),
+      ),
+      { fieldMask: ["wordId"] },
+    );
     keys.forEach((key, index) => {
-      if (!key.exists) throw new Error(`Missing KALA lookup key ${key.id}.`);
+      if (!key.exists)
+        throw new Error(`Missing KALA lookup key for ${group[index]}.`);
       canonical.set(group[index], key.get("wordId"));
     });
   }
+
   const candidates = new Map<string, TopicCandidate>();
-  for (const { label, topicId, score } of selected) {
-    const candidate = candidates.get(label.meaningId) ?? {
-      wordId: canonical.get(label.wordId)!,
-      meaningId: label.meaningId,
-      cefr: label.cefr,
-      topicIds: [],
-      scores: {},
-    };
-    candidate.topicIds.push(topicId);
-    candidate.scores[topicId] = score;
-    candidates.set(label.meaningId, candidate);
+  const topicWords = new Map<string, Set<string>>();
+  for (const [topic, cefr, entries] of core.groups) {
+    if (!expected.delete(`${topic}:${cefr}`))
+      throw new Error(`Unexpected KALA topic level: ${topic} ${cefr}.`);
+    const seen = topicWords.get(topic) ?? new Set<string>();
+    topicWords.set(topic, seen);
+    for (const [position, [spelling, meaningId]] of entries.entries()) {
+      const wordId = canonical.get(spelling);
+      if (spellings.get(meaningId) !== spelling || !wordId || seen.has(wordId))
+        throw new Error(
+          `Invalid or repeated KALA selection in ${topic}: ${spelling} (${meaningId}).`,
+        );
+      seen.add(wordId);
+      const candidate = candidates.get(meaningId) ?? {
+        wordId,
+        meaningId,
+        cefr,
+        topicIds: [],
+        scores: {},
+      };
+      if (candidate.cefr !== cefr)
+        throw new Error(`Inconsistent KALA level for ${spelling}.`);
+      candidate.topicIds.push(topic);
+      candidate.scores[topic] = 1 - position / 20;
+      candidates.set(meaningId, candidate);
+    }
   }
+  if (expected.size)
+    throw new Error(`Missing KALA topic levels: ${[...expected].join(", ")}.`);
+
   const catalog = learningCatalogSchema.parse({
     topics,
     candidates: [...candidates.values()],
   });
+  const target = release.collection("localTopicCatalogs").doc(core.edition);
   const writer = db.bulkWriter();
   await Promise.all([
     ...catalog.topics.map((topic, position) =>
-      writer.set(release.collection("learningTopics").doc(topic.id), {
+      writer.set(target.collection("learningTopics").doc(topic.id), {
         ...topic,
         position,
       }),
     ),
     ...catalog.candidates.map((candidate) =>
       writer.set(
-        release.collection("learningMeanings").doc(candidate.meaningId),
+        target.collection("learningMeanings").doc(candidate.meaningId),
         candidate,
       ),
     ),
@@ -129,10 +133,16 @@ export async function seedLocalKalaTopics(
     const config = db.doc("config/dictionary");
     if ((await transaction.get(config)).get("activeReleaseId") !== releaseId)
       throw new Error("KALA dictionary changed during local topic setup.");
-    transaction.update(release, { hasLearningCatalog: true });
-    transaction.update(config, { learningCatalogReleaseId: releaseId });
+    transaction.update(release, {
+      hasLearningCatalog: true,
+      localKalaTopicEdition: core.edition,
+    });
+    transaction.update(config, {
+      learningCatalogReleaseId: releaseId,
+      localKalaTopicEdition: core.edition,
+    });
   });
   console.log(
-    `KALA local topic catalog is ready (${catalog.topics.length} topics, ${catalog.candidates.length} meanings).`,
+    `KALA local topic catalog is ready (${catalog.topics.length} topics, ${core.groups.length} levels).`,
   );
 }

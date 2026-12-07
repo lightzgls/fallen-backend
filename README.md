@@ -27,7 +27,7 @@ npm.cmd run setup:all
 
 Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS cùng một truy vấn mẫu, build web admin và khởi động Firebase Emulator cùng Vite. Sau khi tạo tài khoản demo, setup nạp KALA vào Firebase và chỉ kích hoạt release khi dữ liệu và index từ điển đã sẵn sàng. Android và web admin dùng release đang hoạt động. Lần import đầy đủ đầu tiên có thể mất vài phút. Web admin dùng cấu hình emulator mẫu trong phiên này. Script tạo `admin-web/.env.local` từ file mẫu khi cần và giữ cấu hình cá nhân đã có trong file đó.
 
-Setup cũng nạp bộ từ thử nghiệm cho 18 chủ đề từ nhãn gợi ý KALA, tối đa 40 nghĩa mỗi chủ đề và mỗi mức A1–B1. Các nhãn này dùng cho Firebase Emulator và còn chờ duyệt. Tra cứu từ điển vẫn dùng toàn bộ bộ KALA.
+Setup cũng nạp [bộ từ cốt lõi](tools/personalization/kala-local-topic-core.json) cho cả 18 chủ đề, mỗi chủ đề có 10 mục từ khác nhau ở từng mức A1, A2 và B1. Mỗi mục chỉ định đúng mã nghĩa trong KALA để tránh chọn nhầm nghĩa của từ đa nghĩa. Các mức dùng cho beta local. Tra cứu từ điển dùng toàn bộ bộ KALA.
 
 Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` nếu muốn dùng môi trường Python riêng.
 
