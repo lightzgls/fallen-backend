@@ -48,20 +48,25 @@ export async function findWords(
     aliases.push(item);
     aliasesByWord.set(item.wordId, aliases);
   }
-  for (const [wordId, aliases] of aliasesByWord) {
-    const entry = await store.readEntry(release.id, wordId);
-    if (!entry?.active) continue;
-    const word = await store.readWordVersion(wordId, entry.wordVersion);
-    if (
-      input.partOfSpeech &&
-      !word.meanings.some(
-        (meaning: Data) => meaning.partOfSpeech === input.partOfSpeech,
+  const releaseEntries = await store.readSearchEntries(release.id, [
+    ...aliasesByWord.keys(),
+  ]);
+  for (const [wordId, entry] of releaseEntries) {
+    let spelling = entry.spelling;
+    if (input.partOfSpeech || typeof spelling !== "string") {
+      const word = await store.readWordVersion(wordId, entry.wordVersion);
+      if (
+        input.partOfSpeech &&
+        !word.meanings.some(
+          (meaning: Data) => meaning.partOfSpeech === input.partOfSpeech,
+        )
       )
-    )
-      continue;
-    for (const item of aliases)
+        continue;
+      spelling = word.spelling;
+    }
+    for (const item of aliasesByWord.get(wordId)!)
       if (item.wordVersion === entry.wordVersion)
-        eligible.push({ ...item, spelling: word.spelling });
+        eligible.push({ ...item, spelling });
   }
   const primary = eligible.filter(
     (item) => item.key === query || item.key.startsWith(query),

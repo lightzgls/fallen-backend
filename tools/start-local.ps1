@@ -31,6 +31,21 @@ function Test-LocalPort {
   }
 }
 
+function Test-LocalDictionaryCallable {
+  param([int]$Port)
+
+  $region = if ($env:FUNCTION_REGION) { $env:FUNCTION_REGION } else { 'asia-southeast1' }
+  $uri = "http://127.0.0.1:$Port/demo-fallen/$region/findWords"
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri $uri -Method Post -ContentType 'application/json' -Body '{"data":{}}' -TimeoutSec 5 | Out-Null
+  }
+  catch {
+    # A loaded callable rejects the missing query before reading the dictionary.
+    return ($null -ne $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 400)
+  }
+  return $false
+}
+
 function Assert-LocalPortAvailable {
   param([int]$Port)
 
@@ -99,6 +114,7 @@ function Initialize-LocalSetup {
   if ($KalaVenv) { $kalaArguments = @('--venv', ([IO.Path]::GetFullPath($KalaVenv))) }
   & $python.Source @pythonSelector -X utf8 -B $kalaSetup @kalaArguments
   if ($LASTEXITCODE -ne 0) { throw 'Setup KALA/E5/FAISS da loi. Xem log phia tren.' }
+  $env:FALLEN_SEED_KALA = '1'
 
   $parseEnv = "JSON.stringify(require('node:util').parseEnv(require('node:fs').readFileSync(process.argv[1], 'utf8')))"
   $demoAdminEnv = & $node.Source -p $parseEnv $adminEnvExample
@@ -151,6 +167,7 @@ try {
       throw 'Khong mo duoc khoa setup. Hay kiem tra co phien setup:all nao dang chay.'
     }
     Initialize-LocalSetup
+    if (-not $env:FUNCTIONS_DISCOVERY_TIMEOUT) { $env:FUNCTIONS_DISCOVERY_TIMEOUT = '60' }
     foreach ($port in $ports) {
       Assert-LocalPortAvailable -Port $port
     }
@@ -194,8 +211,10 @@ try {
 
     if (-not $ready) {
       $pendingPorts = @($ports | Where-Object { -not (Test-LocalPort -Port $_) })
-      if ($pendingPorts.Count -eq 0) {
-        if ($SetupAll -and -not $Mobile) {
+      $portsReady = $pendingPorts.Count -eq 0
+      $dictionaryReady = $portsReady -and (-not $SetupAll -or (Test-LocalDictionaryCallable -Port $firebaseConfig.emulators.functions.port))
+      if ($dictionaryReady) {
+        if ($SetupAll) {
           Write-Host 'Dang nap du lieu va tai khoan demo vao Firebase Emulator...' -ForegroundColor Cyan
           Invoke-LocalNpm -NpmArguments @('run', 'seed')
         }
@@ -210,6 +229,7 @@ try {
         }
       }
       elseif ($startup.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) {
+        if ($portsReady) { throw 'Firebase Functions da mo cong nhung callable findWords chua san sang. Xem log nap Cloud Functions phia tren.' }
         throw "Het thoi gian khoi dong. Cac cong chua san sang: $($pendingPorts -join ', '). Xem log phia tren."
       }
     }

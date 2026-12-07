@@ -159,6 +159,10 @@ if (process.env.SEED_SURVIVAL_V4 === "true") {
     }
   });
 }
+if (process.env.FALLEN_SEED_KALA === "1") {
+  const { seedLocalKala } = await import("./dictionary/seed-local-kala.js");
+  await seedLocalKala();
+}
 await db.terminate();
 console.log(
   `Seed ready. Admin: ${adminEmail}; learner: ${learnerEmail}. Password is SEED_PASSWORD or the documented local-only default.`,

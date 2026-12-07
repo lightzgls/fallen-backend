@@ -1,4 +1,5 @@
 import type { DictionaryStore } from "../../contracts/dictionary/store.js";
+import type { Data } from "../../shared/types.js";
 import { db } from "../firebase/runtime.js";
 import { assertActive } from "../firebase/access.js";
 import {
@@ -22,6 +23,22 @@ export const dictionaryStore: DictionaryStore = {
     return (
       await read(`dictionaryReleases/${releaseId}/entries/${wordId}`)
     ).data();
+  },
+  async readSearchEntries(releaseId, wordIds) {
+    const collection = db.collection(`dictionaryReleases/${releaseId}/entries`);
+    const entries = new Map<string, Data>();
+    for (let offset = 0; offset < wordIds.length; offset += 400) {
+      const refs = wordIds
+        .slice(offset, offset + 400)
+        .map((id) => collection.doc(id));
+      for (const doc of await db.getAll(...refs, {
+        fieldMask: ["active", "wordVersion", "spelling"],
+      })) {
+        const entry = doc.data();
+        if (entry?.active) entries.set(doc.id, entry);
+      }
+    }
+    return entries;
   },
   async listPublicReleases() {
     const page = await db

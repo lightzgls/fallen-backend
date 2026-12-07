@@ -14,6 +14,10 @@ export interface DictionaryStore {
   resolveRelease(releaseId?: string): Promise<Data>;
   searchIndex(release: Data): Promise<SearchEntry[]>;
   readEntry(releaseId: string, wordId: string): Promise<Data | undefined>;
+  readSearchEntries(
+    releaseId: string,
+    wordIds: string[],
+  ): Promise<Map<string, Data>>;
   readWord(wordId: string, releaseId?: string): Promise<Data>;
   readWordVersion(wordId: string, version: number): Promise<Data>;
   listPublicReleases(): Promise<string[]>;

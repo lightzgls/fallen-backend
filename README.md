@@ -25,7 +25,7 @@ Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo 
 npm.cmd run setup:all
 ```
 
-Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS cùng một truy vấn mẫu, build web admin, khởi động Firebase Emulator và Vite, rồi nạp dữ liệu và tài khoản demo vào `demo-fallen`. Web admin dùng cấu hình emulator mẫu trong phiên này. Script tạo `admin-web/.env.local` từ file mẫu khi cần và giữ cấu hình cá nhân đã có trong file đó.
+Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS cùng một truy vấn mẫu, build web admin và khởi động Firebase Emulator cùng Vite. Sau khi tạo tài khoản demo, setup nạp KALA vào Firebase và chỉ kích hoạt release khi dữ liệu và index từ điển đã sẵn sàng. Android và web admin dùng release đang hoạt động. Lần import đầy đủ đầu tiên có thể mất vài phút. Web admin dùng cấu hình emulator mẫu trong phiên này. Script tạo `admin-web/.env.local` từ file mẫu khi cần và giữ cấu hình cá nhân đã có trong file đó.
 
 Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` nếu muốn dùng môi trường Python riêng.
 
@@ -55,7 +55,7 @@ Script tự nạp dữ liệu demo, cấu hình `adb reverse`, rồi build, cài
 debug. Nếu có nhiều thiết bị, thêm `-Serial emulator-5554` với serial tương ứng.
 Giữ terminal này mở khi dùng app.
 
-Seed nạp 50 mục từ Anh–Việt tự soạn từ `tools/dictionary/sample-dictionary.json`.
+Lệnh `npm run seed` dùng 50 mục từ Anh–Việt tự soạn từ `tools/dictionary/sample-dictionary.json` khi Emulator chưa có release.
 Cùng nguồn này được dùng để tạo dữ liệu tra cứu có sẵn trên Android bằng
 `node tools/dictionary/generate-android-sample.mjs`.
 
