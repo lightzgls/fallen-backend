@@ -41,33 +41,15 @@ export async function findWords(
       item.key.startsWith(query) ||
       (query.length >= 3 && distance(item.key, query) <= 1),
   );
-  const eligible: Array<SearchEntry & { spelling: string }> = [];
-  const aliasesByWord = new Map<string, SearchEntry[]>();
-  for (const item of possible) {
-    const aliases = aliasesByWord.get(item.wordId) ?? [];
-    aliases.push(item);
-    aliasesByWord.set(item.wordId, aliases);
-  }
-  const releaseEntries = await store.readSearchEntries(release.id, [
-    ...aliasesByWord.keys(),
-  ]);
-  for (const [wordId, entry] of releaseEntries) {
-    let spelling = entry.spelling;
-    if (input.partOfSpeech || typeof spelling !== "string") {
-      const word = await store.readWordVersion(wordId, entry.wordVersion);
-      if (
-        input.partOfSpeech &&
-        !word.meanings.some(
-          (meaning: Data) => meaning.partOfSpeech === input.partOfSpeech,
-        )
-      )
-        continue;
-      spelling = word.spelling;
-    }
-    for (const item of aliasesByWord.get(wordId)!)
-      if (item.wordVersion === entry.wordVersion)
-        eligible.push({ ...item, spelling });
-  }
+  const indexed = release.fastSearchIndexPath && !input.partOfSpeech;
+  const eligible = indexed
+    ? possible.map((item) => ({ ...item, spelling: item.spelling! }))
+    : await loadEligibleEntries(
+        possible,
+        release.id,
+        input.partOfSpeech,
+        store,
+      );
   const primary = eligible.filter(
     (item) => item.key === query || item.key.startsWith(query),
   );
@@ -93,11 +75,15 @@ export async function findWords(
   const offset = cursor?.offset ?? 0;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > sorted.length)
     fail("VALIDATION_FAILED");
-  const items = [];
-  for (const item of sorted.slice(offset, offset + input.pageSize)) {
-    const word = await store.readWord(item.wordId, release.id);
-    items.push({ ...word, matchType: ["EXACT", "PREFIX", "FUZZY"][item.rank] });
-  }
+  const page = sorted.slice(offset, offset + input.pageSize);
+  const words = await store.readWordPage(
+    release.id,
+    page.map(({ wordId }) => wordId),
+  );
+  const items = words.map((word, index) => ({
+    ...word,
+    matchType: ["EXACT", "PREFIX", "FUZZY"][page[index].rank],
+  }));
   const next = offset + input.pageSize;
   return {
     items,
@@ -112,4 +98,40 @@ export async function findWords(
           })
         : undefined,
   };
+}
+
+async function loadEligibleEntries(
+  possible: SearchEntry[],
+  releaseId: string,
+  partOfSpeech: string | undefined,
+  store: DictionaryStore,
+) {
+  const eligible: Array<SearchEntry & { spelling: string }> = [];
+  const aliasesByWord = new Map<string, SearchEntry[]>();
+  for (const item of possible) {
+    const aliases = aliasesByWord.get(item.wordId) ?? [];
+    aliases.push(item);
+    aliasesByWord.set(item.wordId, aliases);
+  }
+  const releaseEntries = await store.readSearchEntries(releaseId, [
+    ...aliasesByWord.keys(),
+  ]);
+  for (const [wordId, entry] of releaseEntries) {
+    let spelling = entry.spelling;
+    if (partOfSpeech || typeof spelling !== "string") {
+      const word = await store.readWordVersion(wordId, entry.wordVersion);
+      if (
+        partOfSpeech &&
+        !word.meanings.some(
+          (meaning: Data) => meaning.partOfSpeech === partOfSpeech,
+        )
+      )
+        continue;
+      spelling = word.spelling;
+    }
+    for (const item of aliasesByWord.get(wordId)!)
+      if (item.wordVersion === entry.wordVersion)
+        eligible.push({ ...item, spelling });
+  }
+  return eligible;
 }

@@ -70,3 +70,33 @@ export async function readWord(
   const operational = (await read(`words/${wordId}`, tx)).data();
   return publishedWord(word, entry, release.id, operational);
 }
+
+export async function readWordPage(
+  releaseId: string,
+  wordIds: string[],
+): Promise<Data[]> {
+  if (!wordIds.length) return [];
+  const release = db.doc(`dictionaryReleases/${releaseId}`);
+  const entries = (
+    await db.getAll(
+      ...wordIds.map((wordId) => release.collection("entries").doc(wordId)),
+    )
+  ).map((snapshot) => activeEntry(snapshot.data()));
+  const refs = wordIds.map((wordId) => db.collection("words").doc(wordId));
+  const [versions, operational] = await Promise.all([
+    db.getAll(
+      ...refs.map((ref, index) =>
+        ref.collection("versions").doc(String(entries[index].wordVersion)),
+      ),
+    ),
+    db.getAll(...refs, { fieldMask: ["speech"] }),
+  ]);
+  return entries.map((entry, index) => {
+    const word = lexicalVersion(
+      wordIds[index],
+      entry.wordVersion,
+      versions[index].data(),
+    );
+    return publishedWord(word, entry, releaseId, operational[index].data());
+  });
+}
