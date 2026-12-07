@@ -5,6 +5,7 @@ import { assertActive } from "../firebase/access.js";
 import {
   read,
   readWord,
+  readWordPage,
   readWordVersion,
   resolveRelease,
 } from "./word-reader.js";
@@ -15,6 +16,7 @@ export const dictionaryStore: DictionaryStore = {
   resolveRelease,
   searchIndex,
   readWord,
+  readWordPage,
   readWordVersion,
   assertActive,
   readDeckSource,

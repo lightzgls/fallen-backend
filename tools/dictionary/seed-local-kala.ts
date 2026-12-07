@@ -6,6 +6,7 @@ import { reviewManifestSchema, type DictionaryManifest } from "./manifest.js";
 import { validateManifest } from "./validate.js";
 import { stageRelease } from "./stage.js";
 import { commitRelease } from "./commit.js";
+import { seedLocalKalaSearchIndex } from "./seed-local-kala-search-index.js";
 import {
   loadKalaTopicCore,
   seedLocalKalaTopics,
@@ -126,6 +127,7 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
   const baseId = config?.activeReleaseId as string | undefined;
   const core = await loadKalaTopicCore();
   if (baseId?.startsWith(prefix)) {
+    await seedLocalKalaSearchIndex(baseId);
     if (
       config?.learningCatalogReleaseId !== baseId ||
       config.localKalaTopicEdition !== core.edition
@@ -216,6 +218,7 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
     releaseId,
     releaseRef,
   );
+  await seedLocalKalaSearchIndex(releaseId);
   await seedLocalKalaTopics(releaseId, kala, core);
   console.log(
     `KALA dictionary active (${releaseId}, ${manifest.words.length} words).`,
