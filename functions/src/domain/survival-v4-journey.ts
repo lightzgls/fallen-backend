@@ -50,6 +50,29 @@ export const survivalV4Encounters = stages.flatMap(
     })),
 );
 
+export type SurvivalV4Mode = "JOURNEY" | "ENDLESS";
+
+function encounterAt(wins: number, mode?: SurvivalV4Mode) {
+  const length = survivalV4Encounters.length;
+  if (mode !== "ENDLESS") {
+    return survivalV4Encounters[Math.min(wins, length - 1)];
+  }
+  const cycle = Math.floor(wins / length);
+  const slot = wins % length;
+  const route = survivalV4Encounters[slot];
+  const start = slot - (slot % 3);
+  const choices = route.stage === stages.length ? 2 : 3;
+  const variant =
+    route.tier === "BOSS"
+      ? route
+      : survivalV4Encounters[start + ((slot - start + cycle) % choices)];
+  return {
+    ...variant,
+    number: wins + 1,
+    stage: cycle * stages.length + route.stage,
+  };
+}
+
 const trial = {
   heroMaxHp: 100,
   initialEnergy: 2,
@@ -71,6 +94,7 @@ type Draft = {
 
 export interface SurvivalV4Run {
   id: string;
+  mode?: SurvivalV4Mode;
   version: number;
   seed: string;
   intentOrderVersion?: 1;
@@ -81,6 +105,7 @@ export interface SurvivalV4Run {
   openingUltimate?: ReturnType<typeof castSurvivalV4Ultimate>;
   tokens: number;
   rewards?: { firstBossDefeated: boolean };
+  endlessResult?: { record: number; newRecord: boolean };
   upgraded: SurvivalV4UpgradeLevels;
   upgradeProgress?: SurvivalV4UpgradeProgress;
   attackCounts?: { C02: number; R01: number };
@@ -205,10 +230,12 @@ export function newSurvivalV4Run(
   id: string,
   seed: string,
   pastMisses: SurvivalV4Miss[] = [],
+  mode: SurvivalV4Mode = "JOURNEY",
 ): SurvivalV4Run {
   const run: SurvivalV4Run = {
     id,
     seed,
+    ...(mode === "ENDLESS" && { mode }),
     intentOrderVersion: 1,
     version: 1,
     status: "CHECKPOINT",
@@ -311,9 +338,14 @@ export function chooseSurvivalV4Rest(
 }
 
 function nextIntent(run: SurvivalV4Run): SurvivalV4Turn["intent"] {
-  const encounter = survivalV4Encounters[run.wins];
+  const encounter = encounterAt(run.wins, run.mode);
+  const cycle = Math.floor((encounter.stage - 1) / stages.length);
+  const stage = ((encounter.stage - 1) % stages.length) + 1;
   const damage =
-    4 + encounter.stage * 2 + Number(encounter.tier === "BOSS") * 3;
+    4 +
+    stage * 2 +
+    Math.min(12, cycle * 2) +
+    Number(encounter.tier === "BOSS") * 3;
   const attack = {
     kind: "ATTACK" as const,
     damage,
@@ -324,7 +356,14 @@ function nextIntent(run: SurvivalV4Run): SurvivalV4Turn["intent"] {
     return steps % 3 === 1 ? { kind: "REST", healing: 2 } : attack;
   const alternate =
     run.intentOrderVersion === 1 &&
-    parseInt(hash({ seed: run.seed, enemy: encounter.enemy }).slice(0, 2), 16) %
+    parseInt(
+      hash({
+        seed: run.seed,
+        enemy: encounter.enemy,
+        ...(cycle > 0 && { cycle }),
+      }).slice(0, 2),
+      16,
+    ) %
       2 ===
       1;
   if (encounter.tier === "ELITE") {
@@ -350,8 +389,12 @@ function nextIntent(run: SurvivalV4Run): SurvivalV4Turn["intent"] {
 }
 
 export function beginSurvivalV4Encounter(run: SurvivalV4Run): SurvivalV4Run {
-  if (run.status !== "CHECKPOINT" || run.draft || run.rest) fail("CONFLICT");
-  const enemyHp = 26 + run.wins * 6;
+  if (run.status !== "CHECKPOINT" || activeDraft(run) || run.rest)
+    fail("CONFLICT");
+  const length = survivalV4Encounters.length;
+  const cycle = Math.floor(run.wins / length);
+  const enemyHp =
+    26 + (run.wins % length) * 6 + Math.floor(24 * Math.log2(cycle + 1));
   const progress = { ...run, encounterTurns: 0 };
   const combat = {
     heroHp: run.heroHp,
@@ -484,7 +527,7 @@ export function answerSurvivalV4Run(
       turn: result,
     };
   const wins = run.wins + 1;
-  if (wins === survivalV4Encounters.length)
+  if (wins === survivalV4Encounters.length && run.mode !== "ENDLESS")
     return {
       ...progress,
       status: "WON",
@@ -501,7 +544,10 @@ export function answerSurvivalV4Run(
   };
   return {
     ...milestone,
-    draft: wins % 2 === 0 ? draftOptions(milestone, 0) : null,
+    draft:
+      wins % 2 === 0 && draftPool(milestone).length
+        ? draftOptions(milestone, 0)
+        : null,
     rest: wins % 3 === 0,
   };
 }
@@ -553,10 +599,12 @@ export function survivalV4View(run: SurvivalV4Run) {
       : null;
   return {
     id: run.id,
+    ...(run.mode === "ENDLESS" && { mode: run.mode }),
+    ...(run.status === "LOST" &&
+      run.endlessResult && { endlessResult: run.endlessResult }),
     version: run.version,
     status: run.status,
-    encounter:
-      survivalV4Encounters[Math.min(run.wins, survivalV4Encounters.length - 1)],
+    encounter: encounterAt(run.wins, run.mode),
     wins: run.wins,
     heroHp: run.heroHp,
     heroMaxHp: trial.heroMaxHp,
@@ -576,7 +624,7 @@ export function survivalV4View(run: SurvivalV4Run) {
     ).map(([id, level]) => upgradeView(id, level, run.upgraded)),
     draft: draft && {
       quality: draft.quality,
-      background: survivalV4Encounters[Math.max(0, run.wins - 1)].background,
+      background: encounterAt(Math.max(0, run.wins - 1), run.mode).background,
       canReroll: freshDraftOptions(run, draft).length > 0,
       options: draft.options.map((id) => ({
         ...upgradeView(id, (run.upgraded[id] ?? 0) + 1, run.upgraded),

@@ -102,6 +102,8 @@ Mô phỏng chấm theo độ chính xác đã đặt và chọn trong các Nân
 
 Chiến thắng đầu tiên của tài khoản có thành tích **Lần đầu hạ Fire Worm**. Backend ghi thành tích cùng giao dịch chấm đáp án cuối. Lệnh gửi lại đọc kết quả đã ghi. Với hành trình đã thắng trước khi có tính năng thành tích, backend dùng lần ghi kết quả Firestore sớm nhất để xác định chiến thắng đầu tiên.
 
+Chế độ Vô tận dùng `mode: "ENDLESS"` khi tạo, chơi lại hoặc lấy ván gần nhất. Firebase lưu ván riêng cho từng chế độ. Sau trận 12, Vô tận tiếp tục từ trận 13 và chỉ trả `endlessResult` khi người chơi hết HP. Kỷ lục là số trận thắng cao nhất đã chốt.
+
 Browser tests dùng Chrome đã cài, thực hiện đăng nhập bằng Auth emulator và gọi Callable thật. Sau khi build Functions, chạy:
 
 ```powershell

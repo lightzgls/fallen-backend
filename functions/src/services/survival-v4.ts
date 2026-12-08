@@ -45,7 +45,7 @@ type Write = z.output<typeof survivalV4Write>;
 async function current(ctx: SurvivalV4Reader, input: Write) {
   const run = await ctx.run(input.runId);
   if (!run) fail("SESSION_NOT_FOUND");
-  const latest = await ctx.latest();
+  const latest = await ctx.latest(run.mode);
   if (latest && latest !== run.id) fail("CONFLICT");
   checkVersion(run.version, input.expectedVersion);
   return run;
@@ -61,7 +61,7 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
   return {
     start: (actor: Actor, input: z.output<typeof startSurvivalV4Input>) =>
       store.command(actor, "startSurvivalV4", input, async (ctx) => {
-        const latest = await ctx.latest();
+        const latest = await ctx.latest(input.mode);
         const prior = latest ? await ctx.run(latest) : null;
         if ("runId" in input) {
           if (prior?.id !== input.runId) fail("CONFLICT");
@@ -93,15 +93,16 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
           stableId(actor.uid, "survival-v4", input.commandId),
           id(),
           misses,
+          input.mode,
         );
         ctx.saveRun(run);
-        ctx.saveLatest(run.id);
+        ctx.saveLatest(run.id, run.mode);
         pending.saveBackfill?.();
         return survivalV4View(run);
       }),
     get: (actor: Actor, input: z.output<typeof getSurvivalV4Input>) =>
       store.read(actor, async (ctx) => {
-        const id = input.runId ?? (await ctx.latest());
+        const id = input.runId ?? (await ctx.latest(input.mode));
         const run = id ? await ctx.run(id) : null;
         if (input.runId && !run) fail("SESSION_NOT_FOUND");
         return { run: run ? survivalV4View(run) : null };
@@ -244,19 +245,31 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
         const next = answerSurvivalV4Run(run, input.questionId, input.choice);
         const day = dayKey(now);
         const terminal = next.status === "WON" || next.status === "LOST";
-        const [today, summary, lookup, firstBossRunId] = await Promise.all([
-          ctx.day(day),
-          ctx.summary(),
-          terminal && (run.lookupPageCount || run.lookupWordIds?.length)
-            ? ctx.lookupHistory(run)
-            : undefined,
-          next.status === "WON" ? ctx.firstBossRunId() : undefined,
-        ]);
+        const [today, summary, lookup, firstBossRunId, endlessRecord] =
+          await Promise.all([
+            ctx.day(day),
+            ctx.summary(),
+            terminal && (run.lookupPageCount || run.lookupWordIds?.length)
+              ? ctx.lookupHistory(run)
+              : undefined,
+            next.status === "WON" ? ctx.firstBossRunId() : undefined,
+            next.status === "LOST" && run.mode === "ENDLESS"
+              ? ctx.endlessRecord()
+              : undefined,
+          ]);
         if (next.status === "WON") {
           next.rewards = {
             firstBossDefeated: !firstBossRunId,
           };
           ctx.saveFirstBossRun(firstBossRunId ?? run.id);
+        }
+        if (endlessRecord !== undefined) {
+          const newRecord = next.wins > endlessRecord;
+          next.endlessResult = {
+            record: Math.max(next.wins, endlessRecord),
+            newRecord,
+          };
+          if (newRecord) ctx.saveEndlessRecord(next.wins);
         }
         const activity = advanceActivity(now, today, summary, "SURVIVAL", 1);
         if (activity.day) ctx.saveDay(activity.day);

@@ -2113,6 +2113,125 @@ it.skipIf(!callableRoot)(
 );
 
 it.skipIf(!callableRoot)(
+  "keeps Endless separate, crosses Fire Worm and records a personal best only on defeat",
+  async () => {
+    const story = newSurvivalV4Run("saved-journey", "story-seed");
+    const { ref, invoke, failure } = await seedRun(story);
+    const mode = "ENDLESS";
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({ run: null });
+    const started = await invoke("startSurvivalV4", {
+      mode,
+      commandId: "endless-start",
+    });
+    expect(started).toMatchObject({ mode, wins: 0, status: "CHECKPOINT" });
+    const endless = ref.parent.doc(started.id);
+    const record = ref.parent
+      .parent!.collection("survivalV4Progress")
+      .doc("endlessRecord");
+    const boss = beginSurvivalV4Encounter({
+      ...newSurvivalV4Run(started.id, "endless-seed", [], mode),
+      wins: 11,
+      draft: null,
+    });
+    await endless.set({
+      ...boss,
+      turn: { ...boss.turn!, combat: { ...boss.turn!.combat, enemyHp: 2 } },
+    });
+
+    const command = (run: { version: number }, commandId: string) => ({
+      runId: endless.id,
+      expectedVersion: run.version,
+      commandId,
+    });
+    const answer = async (
+      run: { version: number },
+      key: string,
+      correct: boolean,
+    ) => {
+      const pending = await invoke("chooseSurvivalV4Action", {
+        ...command(run, `choose-${key}`),
+        action: "ATTACK",
+      });
+      const question: SurvivalV4Question = (await endless.get()).get(
+        "question",
+      );
+      const request = {
+        ...command(pending, `answer-${key}`),
+        questionId: question.id,
+        choice: answerChoice(question, correct),
+      };
+      const result = await invoke("answerSurvivalV4", request);
+      expect(await invoke("answerSurvivalV4", request)).toEqual(result);
+      return result;
+    };
+
+    const checkpoint = await answer(boss, "boss", true);
+    expect(checkpoint).toMatchObject({
+      mode,
+      wins: 12,
+      status: "CHECKPOINT",
+      rest: true,
+      encounter: { number: 13, stage: 5, background: "FOREST" },
+    });
+    expect(checkpoint.endlessResult).toBeUndefined();
+    expect((await record.get()).exists).toBe(false);
+    const rarities = new Set(
+      checkpoint.draft.options.map(
+        (option: { rarity: string }) => option.rarity,
+      ),
+    );
+    expect(rarities.size).toBe(1);
+    expect(
+      await failure("startSurvivalV4", command(checkpoint, "wrong-mode")),
+    ).toBe("CONFLICT");
+    const upgraded = await invoke("chooseSurvivalV4Upgrade", {
+      ...command(checkpoint, "upgrade"),
+      upgradeId: checkpoint.draft.options[0].id,
+    });
+    const rested = await invoke("chooseSurvivalV4Rest", {
+      ...command(upgraded, "rest"),
+      choice: "TOKEN",
+    });
+    const battle = await invoke(
+      "beginSurvivalV4Encounter",
+      command(rested, "next"),
+    );
+    expect(battle).toMatchObject({
+      mode,
+      status: "BATTLE",
+      encounter: { number: 13 },
+    });
+    expect(battle.combat.enemyMaxHp).toBeGreaterThan(26);
+    expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
+    expect((await invoke("getSurvivalV4", { mode })).run).toEqual(battle);
+    expect((await ref.get()).data()).toEqual(story);
+
+    const saved: SurvivalV4Run = (await endless.get()).data() as SurvivalV4Run;
+    await endless.update({
+      heroHp: 1,
+      turn: { ...saved.turn!, combat: { ...saved.turn!.combat, heroHp: 1 } },
+    });
+    const lost = await answer(battle, "loss", false);
+    expect(lost).toMatchObject({
+      status: "LOST",
+      heroHp: 0,
+      wins: 12,
+      endlessResult: { record: 12, newRecord: true },
+    });
+    expect((await record.get()).get("wins")).toBe(12);
+    const replay = await invoke("startSurvivalV4", {
+      mode,
+      commandId: "endless-replay",
+    });
+    expect(replay).toMatchObject({ mode, wins: 0 });
+    expect(replay.endlessResult).toBeUndefined();
+    expect((await record.get()).get("wins")).toBe(12);
+    expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
+  },
+  60_000,
+);
+
+it.skipIf(!callableRoot)(
   "recognizes the earliest completed Boss run for accounts with legacy results",
   async () => {
     const initial: SurvivalV4Run = {
