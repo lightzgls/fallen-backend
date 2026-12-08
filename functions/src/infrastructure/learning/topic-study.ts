@@ -1,5 +1,4 @@
 import type { DocumentSnapshot } from "firebase-admin/firestore";
-import type { Actor } from "../../contracts/callable.js";
 import type { TopicStudyStore } from "../../contracts/learning/topic-study.js";
 import type {
   MeaningProgress,
@@ -23,15 +22,7 @@ function records<T>(snapshots: DocumentSnapshot[]): Map<string, T> {
   return items;
 }
 
-export const topicStudyStore = {
-  async learnedMeaningIds(actor: Actor) {
-    await assertActive(actor);
-    const snapshot = await db
-      .collection(`users/${actor.uid}/topicMeanings`)
-      .select()
-      .get();
-    return snapshot.docs.map((doc) => doc.id);
-  },
+export const topicStudyStore: TopicStudyStore = {
   record(actor, input, meaningIds, topicIds, apply) {
     return command(actor, "recordTopicStudy", input, async (tx, now) => {
       await resolveRelease(input.releaseId, tx);
@@ -64,6 +55,4 @@ export const topicStudyStore = {
       topics: records<TopicProgress>(snapshots.slice(meaningIds.length)),
     };
   },
-} satisfies TopicStudyStore & {
-  learnedMeaningIds(actor: Actor): Promise<string[]>;
 };
