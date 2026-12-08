@@ -386,6 +386,7 @@ kill_process_group() {
 }
 
 cleanup() {
+  trap '' INT TERM
   if $cleaning_up; then
     return
   fi
