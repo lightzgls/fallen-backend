@@ -103,9 +103,15 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
     get: (actor: Actor, input: z.output<typeof getSurvivalV4Input>) =>
       store.read(actor, async (ctx) => {
         const id = input.runId ?? (await ctx.latest(input.mode));
-        const run = id ? await ctx.run(id) : null;
+        const [run, endlessRecord] = await Promise.all([
+          id ? ctx.run(id) : null,
+          input.mode === "ENDLESS" ? ctx.endlessRecord() : undefined,
+        ]);
         if (input.runId && !run) fail("SESSION_NOT_FOUND");
-        return { run: run ? survivalV4View(run) : null };
+        return {
+          run: run ? survivalV4View(run) : null,
+          ...(endlessRecord !== undefined && { endlessRecord }),
+        };
       }),
     summary: (
       actor: Actor,

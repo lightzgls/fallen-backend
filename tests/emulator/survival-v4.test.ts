@@ -2118,7 +2118,10 @@ it.skipIf(!callableRoot)(
     const story = newSurvivalV4Run("saved-journey", "story-seed");
     const { ref, invoke, failure } = await seedRun(story);
     const mode = "ENDLESS";
-    expect(await invoke("getSurvivalV4", { mode })).toEqual({ run: null });
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: null,
+      endlessRecord: 0,
+    });
     const started = await invoke("startSurvivalV4", {
       mode,
       commandId: "endless-start",
@@ -2203,7 +2206,10 @@ it.skipIf(!callableRoot)(
     });
     expect(battle.combat.enemyMaxHp).toBeGreaterThan(26);
     expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
-    expect((await invoke("getSurvivalV4", { mode })).run).toEqual(battle);
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: battle,
+      endlessRecord: 0,
+    });
     expect((await ref.get()).data()).toEqual(story);
 
     const saved: SurvivalV4Run = (await endless.get()).data() as SurvivalV4Run;
@@ -2226,6 +2232,10 @@ it.skipIf(!callableRoot)(
     expect(replay).toMatchObject({ mode, wins: 0 });
     expect(replay.endlessResult).toBeUndefined();
     expect((await record.get()).get("wins")).toBe(12);
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: replay,
+      endlessRecord: 12,
+    });
     expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
   },
   60_000,
