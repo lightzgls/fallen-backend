@@ -112,14 +112,14 @@ Khi mở rộng kho, tạo cùng lúc cặp manifest và danh mục điểm mớ
 
 ## Xác định trình độ tiếng Anh ban đầu LVL-01 và LVL-02
 
-Android hiển thị các nhãn CEFR **A1, A2 và B1**. Bài `en-vocab-v1` gồm 12 câu nhận biết từ vựng trong câu tiếng Anh, mỗi mức có 4 câu với lựa chọn nghĩa tiếng Việt. Nhóm fallEN tự soạn ngữ cảnh và lựa chọn, đối chiếu từ đích và mức với kho EnglishCue đã ghi nguồn ở trên. Bài thử đo khả năng nhận biết nghĩa để chọn độ khó gợi ý. Các kỹ năng khác và việc hiệu chỉnh ngưỡng trên người học thật thuộc các bước đánh giá riêng. Xem phạm vi của [khung CEFR](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions).
+Android hiển thị các nhãn CEFR **A1, A2 và B1**. Bài `en-vocab-v2` gồm 12 câu nhận biết từ vựng trong câu tiếng Anh, mỗi mức có 4 câu với lựa chọn nghĩa tiếng Việt. Nhóm fallEN tự soạn ngữ cảnh và lựa chọn, đối chiếu từ đích và mức với kho EnglishCue đã ghi nguồn ở trên. Bài thử đo khả năng nhận biết nghĩa để chọn độ khó gợi ý. Các kỹ năng khác và việc hiệu chỉnh ngưỡng trên người học thật thuộc các bước đánh giá riêng. Xem phạm vi của [khung CEFR](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions).
 
-Backend dùng A1 làm mức khởi điểm mặc định. Để gợi ý A2, người học cần đúng ít nhất 3/4 câu ở từng nhóm A1 và A2. Để gợi ý B1, họ cần đạt ngưỡng này ở cả ba nhóm. Các ngưỡng là giả định thử nghiệm. Khi đổi câu hỏi hoặc quy tắc chấm, đổi `assessmentVersion` để app có thể tải lại phiên bản mới.
+Backend dùng A1 làm mức khởi điểm mặc định và chấm theo phần trăm tổng số câu đúng (`scorePercent = floor(totalCorrect * 100 / totalQuestions)`): đạt từ `45%` trở lên gợi ý **A2**, đạt từ `75%` trở lên gợi ý **B1** (trên 12 câu: 0–5 câu → A1, 6–8 câu → A2, 9–12 câu → B1). Các ngưỡng là giả định thử nghiệm. Khi đổi câu hỏi hoặc quy tắc chấm, đổi `assessmentVersion` để app có thể tải lại phiên bản mới.
 
 | Firebase Callable | Đầu vào | Kết quả |
 |---|---|---|
 | `getEnglishLevelAssessment` | `{}` | `{ assessmentVersion, questions }`. Mỗi câu có `id`, `context`, `target` và `options: [{ id, text }]`. |
-| `estimateEnglishLevel` | `{ assessmentVersion, answers: [{ questionId, optionId }] }` | `{ cefrLevel, assessmentVersion, correctByLevel }`. Mỗi câu xuất hiện đúng một lần. Gửi `optionId: null` nếu chọn **Không biết**. |
+| `estimateEnglishLevel` | `{ assessmentVersion, answers: [{ questionId, optionId }] }` | `{ cefrLevel, assessmentVersion, totalCorrect, totalQuestions, scorePercent, correctByLevel }`. Mỗi câu xuất hiện đúng một lần. Gửi `optionId: null` nếu chọn **Không biết**. |
 | `saveEnglishLevel` | `{ commandId, expectedProfileVersion, source: "SELF_SELECTED", cefrLevel }` hoặc `{ commandId, expectedProfileVersion, source: "ESTIMATED", assessmentVersion, answers }` | `{ englishLevel, profileVersion }`. Với `ESTIMATED`, backend chấm lại từ câu trả lời. |
 
 Hai bước lấy câu hỏi và ước lượng dùng được cho chế độ khách. Android có thể lưu lựa chọn hoặc kết quả trong hồ sơ local. Người đã đăng nhập gọi `saveEnglishLevel` để lưu vào `getProfile().user.englishLevel`. Đọc `profileVersion` từ hồ sơ trước khi lưu. Khi lỗi `CONFLICT`, tải lại hồ sơ trước khi gửi một thao tác mới. Khi thử lại thao tác vì chưa nhận phản hồi, dùng đúng `commandId` và cùng dữ liệu để nhận lại kết quả.

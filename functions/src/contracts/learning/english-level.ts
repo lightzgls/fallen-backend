@@ -3,6 +3,7 @@ import { commandId, identifier, version } from "../../shared/validation.js";
 import { cefrLevelSchema } from "./topic-recommendations.js";
 
 export const answerOptions = ["a", "b", "c", "d"] as const;
+export type AnswerOptionId = (typeof answerOptions)[number];
 const answer = z.strictObject({
   questionId: identifier,
   optionId: z.enum(answerOptions).nullable(),

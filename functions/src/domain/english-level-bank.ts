@@ -1,20 +1,18 @@
 import type {
-  answerOptions,
+  AnswerOptionId,
   EnglishLevel,
 } from "../contracts/learning/english-level.js";
-
-type OptionId = (typeof answerOptions)[number];
 
 interface Question {
   id: string;
   cefrLevel: EnglishLevel["cefrLevel"];
   context: string;
   target: string;
-  options: Record<OptionId, string>;
-  correct: OptionId;
+  options: Record<AnswerOptionId, string>;
+  correct: AnswerOptionId;
 }
 
-export const assessmentVersion = "en-vocab-v1";
+export const assessmentVersion = "en-vocab-v2";
 
 // Original fallEN questions. Pilot CEFR bands refer to the target sense in context.
 export const questions: readonly Question[] = [

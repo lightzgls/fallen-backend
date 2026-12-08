@@ -10,10 +10,9 @@ import {
   assessmentVersion,
   questions,
 } from "../../domain/english-level-bank.js";
+import { scoreEnglishLevelAssessment } from "../../domain/english-level-scorer.js";
 import { fail } from "../../shared/errors.js";
 import { checkVersion } from "../../shared/validation.js";
-
-const passingAnswers = 3;
 
 export function getEnglishLevelAssessment() {
   return {
@@ -48,19 +47,15 @@ export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
     );
   }
 
-  const correctByLevel = { A1: 0, A2: 0, B1: 0 };
-  for (const question of questions) {
-    if (answers.get(question.id) === question.correct)
-      correctByLevel[question.cefrLevel]++;
-  }
-  let cefrLevel: EnglishLevel["cefrLevel"] = "A1";
-  if (
-    correctByLevel.A1 >= passingAnswers &&
-    correctByLevel.A2 >= passingAnswers
-  ) {
-    cefrLevel = correctByLevel.B1 >= passingAnswers ? "B1" : "A2";
-  }
-  return { cefrLevel, assessmentVersion, correctByLevel };
+  const scored = scoreEnglishLevelAssessment(questions, answers);
+  return {
+    cefrLevel: scored.cefrLevel,
+    assessmentVersion,
+    totalCorrect: scored.totalCorrect,
+    totalQuestions: scored.totalQuestions,
+    scorePercent: scored.scorePercent,
+    correctByLevel: scored.correctByLevel,
+  };
 }
 
 export function saveEnglishLevel(

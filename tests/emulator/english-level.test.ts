@@ -53,7 +53,30 @@ describe("English level profile", () => {
     const input = { assessmentVersion, answers: estimatedAnswers };
     expect(
       await englishLevelHandlers.estimate(publicActor, input),
-    ).toMatchObject({ cefrLevel: "A2" });
+    ).toMatchObject({
+      cefrLevel: "A2",
+      assessmentVersion,
+      totalCorrect: 8,
+      totalQuestions: 12,
+      scorePercent: 66,
+      correctByLevel: { A1: 4, A2: 4, B1: 0 },
+    });
+    const remaining = { A1: 3, A2: 2, B1: 4 };
+    const crossBandB1Answers = questions.map(({ id, cefrLevel, correct }) => ({
+      questionId: id,
+      optionId: remaining[cefrLevel]-- > 0 ? correct : null,
+    }));
+    expect(
+      await englishLevelHandlers.estimate(publicActor, {
+        assessmentVersion,
+        answers: crossBandB1Answers,
+      }),
+    ).toMatchObject({
+      cefrLevel: "B1",
+      totalCorrect: 9,
+      totalQuestions: 12,
+      scorePercent: 75,
+    });
     const save = {
       ...input,
       source: "ESTIMATED",
