@@ -189,6 +189,21 @@ def verify(args):
     print(json.dumps({**stats, "model": MODEL}))
 
 
+def verify_all(args):
+    stats = verify_dataset(args.dataset)
+    check_model(args.model_path)
+    verify_installed_index(args.index_dir, args.dataset)
+    print(
+        json.dumps(
+            {
+                **stats,
+                "model": MODEL,
+                "indexDir": str(args.index_dir.resolve()),
+            }
+        )
+    )
+
+
 def build(args):
     import faiss
 
@@ -291,11 +306,15 @@ def main():
         "download-index", help="Download and verify the prebuilt KALA FAISS index",
     )
     verify_parser = commands.add_parser("verify", help="Check that the complete KALA dataset and pinned E5 snapshot are present")
+    verify_all_parser = commands.add_parser(
+        "verify-all",
+        help="Check that the KALA dataset, pinned E5 snapshot, and FAISS index are all present and compatible",
+    )
     build_parser = commands.add_parser("build", help="Build one FAISS vector per KALA meaning")
     search_parser = commands.add_parser("search", help="Run E5 similarity search against a built index")
-    for command in (download_parser, verify_parser, build_parser, search_parser):
+    for command in (download_parser, verify_parser, verify_all_parser, build_parser, search_parser):
         command.add_argument("--model-path", type=Path, default=DEFAULT_MODEL)
-    for command in (download_index_parser, build_parser, search_parser):
+    for command in (download_index_parser, verify_all_parser, build_parser, search_parser):
         command.add_argument("--index-dir", type=Path, default=DEFAULT_INDEX)
     for command in (build_parser, search_parser):
         command.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
@@ -305,6 +324,8 @@ def main():
     download_index_parser.set_defaults(run=download_index)
     verify_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     verify_parser.set_defaults(run=verify)
+    verify_all_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    verify_all_parser.set_defaults(run=verify_all)
     build_parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     build_parser.add_argument("--batch-size", type=positive_int, default=BATCH_SIZE)
     build_parser.add_argument("--limit", type=positive_int, help="Index the first N meanings for a quick check")

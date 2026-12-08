@@ -4,6 +4,7 @@ lib/
 .firebase/
 *-debug.log*
 .env*
+.venv
 !.env.example
 !.env.local.example
 !.env.demo-fallen.example

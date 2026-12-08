@@ -17,27 +17,40 @@ Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng b
 
 Để chạy bộ từ điển KALA v2 và model E5 + FAISS trên máy mới, xem [hướng dẫn setup](tools/personalization/data/kala-tu-dien-day-du-v2/README.md#setup-trên-máy-mới).
 
-## Setup toàn bộ fallEN trên Windows
+## Setup toàn bộ fallEN trên Windows / Ubuntu
 
-Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể.
+Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể. Trên Ubuntu 24.04, cài gói `python3.12-venv` nếu Python chưa tạo được môi trường ảo.
 
 ```powershell
+# Windows (PowerShell)
 npm.cmd run setup:all
+```
+
+```bash
+# Ubuntu / Linux (Bash)
+npm run setup:all
 ```
 
 Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS cùng một truy vấn mẫu, build web admin và khởi động Firebase Emulator cùng Vite. Sau khi tạo tài khoản demo, setup nạp KALA vào Firebase và chỉ kích hoạt release khi dữ liệu và index từ điển đã sẵn sàng. Android và web admin dùng release đang hoạt động. Lần import đầy đủ đầu tiên có thể mất vài phút. Web admin dùng cấu hình emulator mẫu trong phiên này. Script tạo `admin-web/.env.local` từ file mẫu khi cần và giữ cấu hình cá nhân đã có trong file đó.
 
-Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` nếu muốn dùng môi trường Python riêng.
+Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` (Windows) hoặc `-- --kala-venv <đường-dẫn>` (Ubuntu) nếu muốn dùng môi trường Python riêng.
 
-Để mở cả Android debug, đặt repo `fallen-mobile` cạnh `fallEN`, bật emulator hoặc kết nối thiết bị đã bật USB debugging, rồi chạy `npm.cmd run setup:all -- -Mobile`. Có thể thêm `-Serial` để chọn thiết bị.
+Để mở cả Android debug, đặt repo `fallen-mobile` cạnh `fallEN`, bật emulator hoặc kết nối thiết bị đã bật USB debugging, rồi chạy `npm.cmd run setup:all -- -Mobile` (Windows) hoặc `npm run setup:all -- --mobile` (Ubuntu). Có thể thêm `-Serial` / `--serial <id>` để chọn thiết bị.
 
 Setup nạp 18 chủ đề và mở dịch vụ E5 + FAISS trên `127.0.0.1:8786`. Android lưu tối đa 50 lượt tra cứu hoàn tất gần nhất trên thiết bị, riêng theo tài khoản. E5 + FAISS dùng toàn bộ index 254.019 nghĩa KALA để tìm ứng viên từ nhãn chủ đề và mô tả, rồi lọc theo trình độ A1–B1. Nghĩa khớp nhiều nhóm và chủ đề của buổi học gần nhất được cộng điểm. Màn Hôm nay phân bổ tối đa 10 thẻ giữa tối đa ba nhóm nổi bật. Luồng chọn thẻ loại nghĩa đã học, đã nhớ hoặc đã gặp và dùng kết quả ôn để điều chỉnh độ khó. Khi thiếu lịch sử, model dùng mô tả chủ đề đang học hoặc chủ đề đã chọn. Android có thể mở lại gói đã tải nếu dịch vụ gợi ý tạm thời chưa sẵn sàng.
 
-## Chạy local trên Windows
+## Chạy local trên Windows / Ubuntu
 
 Cần Node.js 22, npm và Java 21 trở lên. Kiểm tra cuối chạy trên Node22.23.4 và Android Studio JBR25; Functions triển khai dùng Node22. Không dùng project production cho seed/test.
 
 ```powershell
+# Windows (PowerShell)
+npm ci
+npm run start:local
+```
+
+```bash
+# Ubuntu / Linux (Bash)
 npm ci
 npm run start:local
 ```
@@ -47,14 +60,21 @@ Firebase Emulator và web admin. Khi script báo server đã sẵn sàng, mở m
 terminal khác tại repo để nạp dữ liệu và tài khoản demo.
 
 ```powershell
+# Windows (PowerShell)
 . ./tools/emulator-env.ps1
 npm run seed
 ```
 
+```bash
+# Ubuntu / Linux (Bash)
+source ./tools/emulator-env.sh
+npm run seed
+```
+
 Nếu muốn mở cả app Android, bật emulator Android hoặc kết nối thiết bị đã bật
-USB debugging, rồi chạy `npm.cmd run start:local -- -Mobile` thay cho lệnh trên.
+USB debugging, rồi chạy `npm.cmd run start:local -- -Mobile` (Windows) hoặc `npm run start:local -- --mobile` (Ubuntu) thay cho lệnh trên.
 Script tự nạp dữ liệu demo, cấu hình `adb reverse`, rồi build, cài và mở app
-debug. Nếu có nhiều thiết bị, thêm `-Serial emulator-5554` với serial tương ứng.
+debug. Nếu có nhiều thiết bị, thêm `-Serial emulator-5554` hoặc `--serial emulator-5554` với serial tương ứng.
 Giữ terminal này mở khi dùng app.
 
 Lệnh `npm run seed` dùng 50 mục từ Anh–Việt tự soạn từ `tools/dictionary/sample-dictionary.json` khi Emulator chưa có release.
@@ -72,11 +92,22 @@ Java được nhận qua `JAVA_HOME`; script env tự nhận Android Studio JBR 
 ## Kiểm tra
 
 ```powershell
+# Windows (PowerShell)
 npm run lint
 npm run typecheck
 npm run build
 npm test
 . ./tools/emulator-env.ps1
+npm run test:emulator
+```
+
+```bash
+# Ubuntu / Linux (Bash)
+npm run lint
+npm run typecheck
+npm run build
+npm test
+source ./tools/emulator-env.sh
 npm run test:emulator
 ```
 
@@ -123,8 +154,15 @@ Mỗi hành trình hạ Fire Worm nhận 1.000 XP. Chỉ chiến thắng đầu 
 Browser tests dùng Chrome đã cài, thực hiện đăng nhập bằng Auth emulator và gọi Callable thật. Sau khi build Functions, chạy:
 
 ```powershell
+# Windows (PowerShell)
 . ./tools/emulator-env.ps1
 node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-fallen --only auth,firestore,storage,functions "powershell -NoProfile -File tools/test-browser.ps1"
+```
+
+```bash
+# Ubuntu / Linux (Bash)
+source ./tools/emulator-env.sh
+node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-fallen --only auth,firestore,storage,functions "bash tools/test-browser.sh"
 ```
 
 Playwright tự mở Vite. Nếu chưa có Chrome, cài browser tương ứng trước. CI Linux chạy lint/typecheck/build/unit/emulator; browser verification local được ghi riêng.
