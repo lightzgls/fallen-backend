@@ -7,21 +7,28 @@ import type {
   SurvivalV4Vocabulary,
 } from "../domain/survival-v4-questions.js";
 import { survivalV4Actions } from "../domain/survival-v4-combat.js";
-import type { SurvivalV4Run } from "../domain/survival-v4-journey.js";
+import type {
+  SurvivalV4Mode,
+  SurvivalV4Run,
+} from "../domain/survival-v4-journey.js";
 import { survivalV4UpgradeIds } from "../domain/survival-v4-upgrades.js";
 import type { Data } from "../shared/types.js";
 import { commandId, identifier, version } from "../shared/validation.js";
 
+const mode = z.enum(["JOURNEY", "ENDLESS"]).optional();
 export const getSurvivalV4Input = z
-  .object({ runId: identifier.optional() })
+  .object({ runId: identifier.optional(), mode })
   .strict();
 export const getSurvivalV4SummaryInput = z
   .object({ runId: identifier })
   .strict();
-export const startSurvivalV4Input = z.object({ commandId }).strict();
 export const survivalV4Write = z
   .object({ runId: identifier, commandId, expectedVersion: version })
   .strict();
+export const startSurvivalV4Input = z.union([
+  z.object({ commandId, mode }).strict(),
+  survivalV4Write.extend({ mode }),
+]);
 export const chooseSurvivalV4ActionInput = survivalV4Write.extend({
   action: z.enum(survivalV4Actions),
   canListen: z.boolean().optional(),
@@ -47,7 +54,8 @@ export const answerSurvivalV4Input = survivalV4Write.extend({
 
 export interface SurvivalV4Reader {
   run(id: string): Promise<SurvivalV4Run | undefined>;
-  latest(): Promise<string | undefined>;
+  latest(mode?: SurvivalV4Mode): Promise<string | undefined>;
+  endlessRecord(): Promise<number>;
   firstBossRunId(): Promise<string | undefined>;
   practicedWords(id: string): Promise<SurvivalV4Practice[]>;
 }
@@ -91,7 +99,8 @@ export interface SurvivalV4Writer
     validated?: string[],
   ): void;
   saveRun(run: SurvivalV4Run): void;
-  saveLatest(id: string): void;
+  saveLatest(id: string, mode?: SurvivalV4Mode): void;
+  saveEndlessRecord(wins: number): void;
   saveFirstBossRun(id: string): void;
   saveAnswer(
     runId: string,

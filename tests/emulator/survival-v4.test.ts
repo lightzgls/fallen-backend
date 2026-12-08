@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { db, hash } from "../../functions/src/shared/core.js";
@@ -310,7 +311,9 @@ it.skipIf(!callableRoot)(
     };
     const owner = db.doc(`users/${localId}`);
     const history = owner.collection("vocabularyEncounters");
-    expect((await history.get()).size).toBe(12);
+    const sample = JSON.parse(await readFile("tools/dictionary/sample-dictionary.json", "utf8"));
+    const seededCount = sample.words.length;
+    expect((await history.get()).size).toBe(seededCount);
     expect((await owner.collection("wordProgress").get()).empty).toBe(true);
 
     const run = await invoke("startSurvivalV4", { commandId: "demo-start" });
@@ -343,7 +346,7 @@ it.skipIf(!callableRoot)(
     const played = (await ref.get()).data();
     await seed();
     const encounters = await history.get();
-    expect(encounters.size).toBe(12);
+    expect(encounters.size).toBe(seededCount);
     const answered = encounters.docs.find(
       (doc) => doc.get("wordId") === question.wordId,
     );
@@ -1034,6 +1037,27 @@ it.skipIf(!callableRoot || !process.env.SURVIVAL_V4_COUNTER_EMAIL)(
   },
   60_000,
 );
+
+it.skipIf(!callableRoot)("restarts only the current version of an active run", async () => {
+  await resetV4Fixture();
+  const user = await learner();
+  const invoke = (name: string, data: object) => request(name, data, user.idToken);
+  const started = (await invoke("startSurvivalV4", { commandId: "restarter-first" })).result;
+  const retry = { commandId: "restarter-next", runId: started.id, expectedVersion: started.version };
+  const stale = await invoke("startSurvivalV4", {
+    ...retry, commandId: "restarter-stale", expectedVersion: started.version + 1,
+  });
+  expect(stale.error?.details?.code).toBe("CONFLICT");
+  const next = (await invoke("startSurvivalV4", retry)).result;
+  expect(next.id).not.toBe(started.id);
+  expect(next.wins).toBe(0);
+  expect((await invoke("startSurvivalV4", retry)).result).toEqual(next);
+  expect((await invoke("getSurvivalV4", {})).result).toEqual({ run: next });
+  const updateOld = await invoke("chooseSurvivalV4Upgrade", {
+    ...retry, commandId: "restarter-old-upgrade", upgradeId: started.draft.options[0].id,
+  });
+  expect(updateOld.error?.details?.code).toBe("CONFLICT");
+});
 
 it.skipIf(!callableRoot)(
   "authenticates, restores, grades and commits one answer under a racing retry",
@@ -2026,7 +2050,6 @@ it.skipIf(!callableRoot)(
     const summary = await invoke("getSurvivalV4Summary", { runId: ref.id });
     expect(summary).toMatchObject({
       bossDefeated: true,
-      rewards: { xp: 1000, firstBossDefeated: true },
       words: [
         {
           wordId: question.wordId,
@@ -2035,6 +2058,10 @@ it.skipIf(!callableRoot)(
           incorrect: 0,
         },
       ],
+    });
+    expect(summary.rewards).toEqual({ firstBossDefeated: true });
+    expect((await ref.get()).get("rewards")).toEqual({
+      firstBossDefeated: true,
     });
 
     const restarted = await invoke("startSurvivalV4", {
@@ -2073,15 +2100,143 @@ it.skipIf(!callableRoot)(
       questionId: secondQuestion.id,
       choice: answerChoice(secondQuestion),
     });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: restarted.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: false },
+    const secondSummary = await invoke("getSurvivalV4Summary", {
+      runId: restarted.id,
     });
+    expect(secondSummary.rewards).toEqual({ firstBossDefeated: false });
     expect((await rewardRef.get()).data()).toEqual({ runId: finished.id });
     expect(
       await invoke("getSurvivalV4Summary", { runId: finished.id }),
     ).toEqual(summary);
+  },
+  60_000,
+);
+
+it.skipIf(!callableRoot)(
+  "keeps Endless separate, crosses Fire Worm and records a personal best only on defeat",
+  async () => {
+    const story = newSurvivalV4Run("saved-journey", "story-seed");
+    const { ref, invoke, failure } = await seedRun(story);
+    const mode = "ENDLESS";
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: null,
+      endlessRecord: 0,
+    });
+    const started = await invoke("startSurvivalV4", {
+      mode,
+      commandId: "endless-start",
+    });
+    expect(started).toMatchObject({ mode, wins: 0, status: "CHECKPOINT" });
+    const endless = ref.parent.doc(started.id);
+    const record = ref.parent
+      .parent!.collection("survivalV4Progress")
+      .doc("endlessRecord");
+    const boss = beginSurvivalV4Encounter({
+      ...newSurvivalV4Run(started.id, "endless-seed", [], mode),
+      wins: 11,
+      draft: null,
+    });
+    await endless.set({
+      ...boss,
+      turn: { ...boss.turn!, combat: { ...boss.turn!.combat, enemyHp: 2 } },
+    });
+
+    const command = (run: { version: number }, commandId: string) => ({
+      runId: endless.id,
+      expectedVersion: run.version,
+      commandId,
+    });
+    const answer = async (
+      run: { version: number },
+      key: string,
+      correct: boolean,
+    ) => {
+      const pending = await invoke("chooseSurvivalV4Action", {
+        ...command(run, `choose-${key}`),
+        action: "ATTACK",
+      });
+      const question: SurvivalV4Question = (await endless.get()).get(
+        "question",
+      );
+      const request = {
+        ...command(pending, `answer-${key}`),
+        questionId: question.id,
+        choice: answerChoice(question, correct),
+      };
+      const result = await invoke("answerSurvivalV4", request);
+      expect(await invoke("answerSurvivalV4", request)).toEqual(result);
+      return result;
+    };
+
+    const checkpoint = await answer(boss, "boss", true);
+    expect(checkpoint).toMatchObject({
+      mode,
+      wins: 12,
+      status: "CHECKPOINT",
+      rest: true,
+      encounter: { number: 13, stage: 5, background: "FOREST" },
+    });
+    expect(checkpoint.endlessResult).toBeUndefined();
+    expect((await record.get()).exists).toBe(false);
+    const rarities = new Set(
+      checkpoint.draft.options.map(
+        (option: { rarity: string }) => option.rarity,
+      ),
+    );
+    expect(rarities.size).toBe(1);
+    expect(
+      await failure("startSurvivalV4", command(checkpoint, "wrong-mode")),
+    ).toBe("CONFLICT");
+    const upgraded = await invoke("chooseSurvivalV4Upgrade", {
+      ...command(checkpoint, "upgrade"),
+      upgradeId: checkpoint.draft.options[0].id,
+    });
+    const rested = await invoke("chooseSurvivalV4Rest", {
+      ...command(upgraded, "rest"),
+      choice: "TOKEN",
+    });
+    const battle = await invoke(
+      "beginSurvivalV4Encounter",
+      command(rested, "next"),
+    );
+    expect(battle).toMatchObject({
+      mode,
+      status: "BATTLE",
+      encounter: { number: 13 },
+    });
+    expect(battle.combat.enemyMaxHp).toBeGreaterThan(26);
+    expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: battle,
+      endlessRecord: 0,
+    });
+    expect((await ref.get()).data()).toEqual(story);
+
+    const saved: SurvivalV4Run = (await endless.get()).data() as SurvivalV4Run;
+    await endless.update({
+      heroHp: 1,
+      turn: { ...saved.turn!, combat: { ...saved.turn!.combat, heroHp: 1 } },
+    });
+    const lost = await answer(battle, "loss", false);
+    expect(lost).toMatchObject({
+      status: "LOST",
+      heroHp: 0,
+      wins: 12,
+      endlessResult: { record: 12, newRecord: true },
+    });
+    expect((await record.get()).get("wins")).toBe(12);
+    const replay = await invoke("startSurvivalV4", {
+      mode,
+      commandId: "endless-replay",
+    });
+    expect(replay).toMatchObject({ mode, wins: 0 });
+    expect(replay.endlessResult).toBeUndefined();
+    expect((await record.get()).get("wins")).toBe(12);
+    expect(await invoke("getSurvivalV4", { mode })).toEqual({
+      run: replay,
+      endlessRecord: 12,
+    });
+    expect((await invoke("getSurvivalV4", {})).run.id).toBe(story.id);
   },
   60_000,
 );
@@ -2098,16 +2253,19 @@ it.skipIf(!callableRoot)(
     const { ref, invoke } = await seedRun(initial);
     const later = ref.parent.doc("legacy-second-win");
     await later.set({ ...initial, id: later.id });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: later.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: false },
+    const laterSummary = await invoke("getSurvivalV4Summary", {
+      runId: later.id,
     });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: ref.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: true },
+    expect(laterSummary.rewards).toEqual({ firstBossDefeated: false });
+    const firstSummary = await invoke("getSurvivalV4Summary", {
+      runId: ref.id,
     });
+    expect(firstSummary.rewards).toEqual({ firstBossDefeated: true });
+
+    await ref.update({ rewards: { xp: 1000, firstBossDefeated: true } });
+    expect(await invoke("getSurvivalV4Summary", { runId: ref.id })).toEqual(
+      firstSummary,
+    );
   },
   60_000,
 );
@@ -2449,7 +2607,7 @@ it.skipIf(!callableRoot)(
     });
     expect(await invoke("answerSurvivalV4", answer)).toEqual(lost);
     const summary = await invoke("getSurvivalV4Summary", { runId: ref.id });
-    expect(summary.rewards).toEqual({ xp: 0, firstBossDefeated: false });
+    expect(summary.rewards).toEqual({ firstBossDefeated: false });
     expect(summary.words).toMatchObject([
       {
         wordId: question.wordId,

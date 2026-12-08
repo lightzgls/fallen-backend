@@ -11,7 +11,10 @@ import type {
   SurvivalV4WordCopy,
 } from "../../contracts/survival-v4.js";
 import type { SourceWord } from "../../domain/dictionary/source.js";
-import type { SurvivalV4Run } from "../../domain/survival-v4-journey.js";
+import type {
+  SurvivalV4Mode,
+  SurvivalV4Run,
+} from "../../domain/survival-v4-journey.js";
 import type {
   SurvivalV4Miss,
   SurvivalV4Vocabulary,
@@ -36,8 +39,12 @@ import {
 const runsRef = (actor: Actor) =>
   db.collection(`users/${actor.uid}/survivalV4Runs`);
 const runRef = (actor: Actor, id: string) => runsRef(actor).doc(id);
-const latestRef = (actor: Actor) =>
-  db.doc(`users/${actor.uid}/survivalV4Progress/latest`);
+const latestRef = (actor: Actor, mode?: SurvivalV4Mode) =>
+  db
+    .collection(`users/${actor.uid}/survivalV4Progress`)
+    .doc(mode === "ENDLESS" ? "latestEndless" : "latest");
+const endlessRecordRef = (actor: Actor) =>
+  latestRef(actor).parent.doc("endlessRecord");
 const lookupRef = (actor: Actor) => latestRef(actor).parent.doc("lookup");
 const bossRewardRef = (actor: Actor) =>
   latestRef(actor).parent.doc("bossReward");
@@ -52,8 +59,13 @@ function reader(actor: Actor, tx?: Transaction) {
     async run(id: string) {
       return (await get(runRef(actor, id))).data() as SurvivalV4Run | undefined;
     },
-    async latest() {
-      return (await get(latestRef(actor))).data()?.runId as string | undefined;
+    async latest(mode?: SurvivalV4Mode) {
+      return (await get(latestRef(actor, mode))).data()?.runId as
+        string | undefined;
+    },
+    async endlessRecord() {
+      const wins: unknown = (await get(endlessRecordRef(actor))).get("wins");
+      return typeof wins === "number" ? wins : 0;
     },
     async firstBossRunId() {
       const confirmed = (await get(bossRewardRef(actor))).get("runId");
@@ -523,7 +535,10 @@ export const firebaseSurvivalV4Store: SurvivalV4Store = {
           saveLookupHistory: (run, history, validated = []) =>
             saveLookupHistory(actor, tx, run, history, validated),
           saveRun: (value) => tx.set(runRef(actor, value.id), value),
-          saveLatest: (id) => tx.set(latestRef(actor), { runId: id }),
+          saveLatest: (id, mode) =>
+            tx.set(latestRef(actor, mode), { runId: id }),
+          saveEndlessRecord: (wins) =>
+            tx.set(endlessRecordRef(actor), { wins }),
           saveFirstBossRun: (id) => tx.set(bossRewardRef(actor), { runId: id }),
           saveAnswer: (id, questionId, value) => {
             tx.create(
