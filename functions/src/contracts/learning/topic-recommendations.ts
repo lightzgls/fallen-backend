@@ -38,6 +38,7 @@ const offlineTopicSchema = z.strictObject({
 export const offlineTopicPackSchema = offlineTopicSchema.extend({
   includeHarder: z.boolean().default(false),
   recentQueries,
+  excludeMeaningIds: z.array(identifier).default([]),
 });
 
 export const syncOfflineTopicSchema = offlineTopicSchema.extend({

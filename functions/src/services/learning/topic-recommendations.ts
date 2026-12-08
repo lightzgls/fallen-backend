@@ -199,6 +199,7 @@ async function recommendFromCatalog(
         query.normalize("NFKC").trim().toLowerCase(),
       ),
     ),
+    activeCatalog.releaseId.startsWith("kala-local-"),
   );
   if (collect) {
     const byId = new Map(
@@ -451,12 +452,15 @@ async function topicItems(
   limit: number,
   releaseId = catalog.releaseId,
   visitedSpellings: ReadonlySet<string> = new Set(),
+  uniqueWords = false,
 ) {
   const words = await readWords(releaseId, [
     ...new Set(ordered.map(({ candidate }) => candidate.wordId)),
   ]);
   const items = [];
+  const usedWords = new Set<string>();
   for (const { candidate, isChallenge } of ordered) {
+    if (uniqueWords && usedWords.has(candidate.wordId)) continue;
     const word = words.get(candidate.wordId);
     const meaning = word?.meanings?.find(
       (value: Data) => value.id === candidate.meaningId,
@@ -470,6 +474,7 @@ async function topicItems(
     )
       continue;
 
+    usedWords.add(candidate.wordId);
     items.push({
       wordId: candidate.wordId,
       wordVersion: word.wordVersion,
