@@ -231,6 +231,36 @@ async function recommendFromCatalog(
   };
 }
 
+export function scoreTopicOverlap(
+  candidates: TopicCandidate[],
+  semanticScores: ReadonlyMap<string, number>,
+  groups: readonly { topicId: string; support: number }[],
+  rankedTopicId: string,
+  activeTopicId?: string,
+) {
+  const support = new Map(
+    groups.map((group) => [group.topicId, group.support]),
+  );
+  const strongest = Math.max(0, ...support.values()) || 1;
+  const scores = new Map<string, number>();
+  for (const candidate of candidates) {
+    const similarity = semanticScores.get(candidate.meaningId);
+    if (similarity === undefined) continue;
+    const topicIds = new Set(candidate.topicIds);
+    const overlap = [...topicIds].reduce(
+      (sum, id) =>
+        sum + (id === rankedTopicId ? 0 : (support.get(id) ?? 0) / strongest),
+      0,
+    );
+    const current = activeTopicId && topicIds.has(activeTopicId) ? 0.05 : 0;
+    scores.set(
+      candidate.meaningId,
+      similarity + 0.04 * Math.min(2, overlap) + current,
+    );
+  }
+  return scores;
+}
+
 type TopicSuggestion = Awaited<ReturnType<typeof getTopicRecommendations>>;
 
 export function balanceTopicSuggestions(groups: TopicSuggestion[]) {

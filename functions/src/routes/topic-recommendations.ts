@@ -33,10 +33,17 @@ import {
   getTopicRecommendations,
   offlineTopicItems,
   listLearningTopics,
+  scoreTopicOverlap,
 } from "../services/learning/topic-recommendations.js";
 
-async function readCatalogForTopic(topicId: string) {
-  const published = await readPublishedTopicCatalog();
+type PublishedCatalog = NonNullable<
+  Awaited<ReturnType<typeof readPublishedTopicCatalog>>
+>;
+
+async function readCatalogForTopic(
+  published: PublishedCatalog | undefined,
+  topicId: string,
+) {
   if (!published) return undefined;
   const topic = await published.readTopic(topicId);
   if (!topic) fail("VALIDATION_FAILED", "Chủ đề học không hợp lệ.");
@@ -45,6 +52,47 @@ async function readCatalogForTopic(topicId: string) {
     topics: [topic],
     candidates: await published.listCandidates(topicId),
   };
+}
+
+async function recentTopicGroups(
+  published: PublishedCatalog | undefined,
+  queries: string[],
+  activeTopicId?: string,
+) {
+  if (
+    !published?.releaseId.startsWith("kala-local-") ||
+    !queries.length ||
+    !localRecentSearchEnabled()
+  )
+    return;
+  const [topics, candidates] = await Promise.all([
+    published.listTopics(),
+    published.listCandidates(),
+  ]);
+  const members = Object.fromEntries(
+    topics.map(({ id }) => [
+      id,
+      candidates
+        .filter(({ topicIds }) => topicIds.includes(id))
+        .map(({ meaningId }) => meaningId),
+    ]),
+  );
+  const allGroups = await groupRecentKalaQueries(
+    published.releaseId,
+    queries,
+    candidates.map(({ meaningId }) => meaningId),
+    members,
+  );
+  const strongestSupport = Math.max(
+    0,
+    ...allGroups.map(({ support }) => support),
+  );
+  // A weak secondary match should not take a full lane away from supported topics.
+  const groups = allGroups.filter(
+    ({ topicId, support }) =>
+      topicId === activeTopicId || support >= strongestSupport / 4,
+  );
+  return { releaseId: published.releaseId, topics, candidates, groups };
 }
 
 async function groupedRecommendations(
@@ -58,29 +106,24 @@ async function groupedRecommendations(
     !localRecentSearchEnabled()
   )
     return;
-  const published = await readPublishedTopicCatalog();
-  if (!published?.releaseId.startsWith("kala-local-")) return;
-  const [topics, candidates] = await Promise.all([
-    published.listTopics(),
-    published.listCandidates(),
-  ]);
-  const members = Object.fromEntries(
-    topics.map(({ id }) => [
-      id,
-      candidates
-        .filter(({ topicIds }) => topicIds.includes(id))
-        .map(({ meaningId }) => meaningId),
-    ]),
-  );
-  const groups = await groupRecentKalaQueries(
-    published.releaseId,
+  const context = await recentTopicGroups(
+    await readPublishedTopicCatalog(),
     input.recentQueries,
-    candidates.map(({ meaningId }) => meaningId),
-    members,
+    input.activeTopicId,
   );
+  if (!context?.groups.length) return;
+
+  const { topics, candidates, groups, releaseId } = context;
   const byId = new Map(topics.map((topic) => [topic.id, topic]));
+  const active =
+    input.activeTopicId && byId.has(input.activeTopicId)
+      ? input.activeTopicId
+      : undefined;
+  const orderedGroups = [...groups].sort(
+    (a, b) => Number(b.topicId === active) - Number(a.topicId === active),
+  );
   const recommendations = [];
-  for (const group of groups) {
+  for (const group of orderedGroups) {
     const topic = byId.get(group.topicId);
     if (!topic) continue;
     const result = await getTopicRecommendations(
@@ -91,8 +134,14 @@ async function groupedRecommendations(
             topicStudyStore.read(actor, meaningIds, topicIds)
         : undefined,
       undefined,
-      { releaseId: published.releaseId, topics: [topic], candidates },
-      new Map(Object.entries(group.scores)),
+      { releaseId, topics: [topic], candidates },
+      scoreTopicOverlap(
+        candidates,
+        new Map(Object.entries(group.scores)),
+        groups,
+        group.topicId,
+        active,
+      ),
     );
     if (result.items.length) recommendations.push(result);
     if (recommendations.length === 3) break;
@@ -101,10 +150,18 @@ async function groupedRecommendations(
 }
 
 async function recommendationCatalog(input: TopicRecommendationInput) {
-  const topicId = input.topicId;
+  let topicId = input.topicId;
   const published = await readPublishedTopicCatalog();
   if (!published) return { topicId };
-  const topic = await published.readTopic(topicId);
+  const active =
+    !input.collectSuggestions &&
+    localRecentSearchEnabled() &&
+    published.releaseId.startsWith("kala-local-") &&
+    input.activeTopicId
+      ? await published.readTopic(input.activeTopicId)
+      : undefined;
+  if (active) topicId = active.id;
+  const topic = active ?? (await published.readTopic(topicId));
   if (!topic) fail("VALIDATION_FAILED", "Chủ đề học không hợp lệ.");
   const candidates = await published.listCandidates(topicId);
   const scores = await rankRecentKalaMeanings(
@@ -160,7 +217,8 @@ export const topicRecommendationHandlers = {
     );
   }),
   offlinePack: controller(offlineTopicPackSchema, async (_, input) => {
-    const catalog = await readCatalogForTopic(input.topicId);
+    const published = await readPublishedTopicCatalog();
+    const catalog = await readCatalogForTopic(published, input.topicId);
     const pack = await getOfflineTopicWords(
       input.topicId,
       input.cefrLevel,
@@ -168,14 +226,34 @@ export const topicRecommendationHandlers = {
       input.includeHarder,
       catalog,
     );
-    const scores = await rankRecentKalaMeanings(
-      pack.releaseId,
+    const recent = await recentTopicGroups(
+      published,
       input.recentQueries,
-      pack.items.map(({ meaningId }) => meaningId),
+      input.topicId,
     );
+    const group = recent?.groups.find(
+      ({ topicId }) => topicId === input.topicId,
+    );
+    const scores = group
+      ? new Map(Object.entries(group.scores))
+      : await rankRecentKalaMeanings(
+          pack.releaseId,
+          input.recentQueries,
+          pack.items.map(({ meaningId }) => meaningId),
+        );
     if (!scores.size) return pack;
-    const recentSearchOrder = [...scores.keys()].sort(
-      (a, b) => scores.get(b)! - scores.get(a)!,
+    const eligible = new Set(pack.items.map(({ meaningId }) => meaningId));
+    const ranked = scoreTopicOverlap(
+      (catalog?.candidates ?? []).filter(({ meaningId }) =>
+        eligible.has(meaningId),
+      ),
+      scores,
+      recent?.groups ?? [],
+      input.topicId,
+      input.topicId,
+    );
+    const recentSearchOrder = [...ranked.keys()].sort(
+      (a, b) => ranked.get(b)! - ranked.get(a)!,
     );
     return { ...pack, recentSearchOrder };
   }),

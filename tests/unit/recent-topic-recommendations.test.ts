@@ -2,8 +2,46 @@ import { expect, it } from "vitest";
 import { topicRecommendationSchema } from "../../functions/src/contracts/learning/topic-recommendations.js";
 import type { TopicCatalog } from "../../functions/src/contracts/learning/topic-catalog.js";
 import { emptyTopicProgress } from "../../functions/src/domain/topic-adaptation.js";
-import { getTopicRecommendations } from "../../functions/src/services/learning/topic-recommendations.js";
+import {
+  getTopicRecommendations,
+  scoreTopicOverlap,
+} from "../../functions/src/services/learning/topic-recommendations.js";
 import { addDays, dayKey } from "../../functions/src/shared/clock.js";
+
+it("rewards overlap only with supported search groups and the active study topic", () => {
+  const candidates = [
+    { meaningId: "single", topicIds: ["transport", "culture"] },
+    { meaningId: "shared", topicIds: ["transport", "daily"] },
+    { meaningId: "active", topicIds: ["transport", "travel"] },
+    { meaningId: "both", topicIds: ["transport", "daily", "travel"] },
+  ].map((candidate) => ({
+    ...candidate,
+    wordId: candidate.meaningId,
+    cefr: "A1" as const,
+    scores: {},
+  }));
+  const semantic = new Map([
+    ["single", 0.83],
+    ["shared", 0.81],
+    ["active", 0.8],
+    ["both", 0.8],
+  ]);
+  const groups = [
+    { topicId: "transport", support: 4 },
+    { topicId: "daily", support: 3.5 },
+  ];
+  const scores = scoreTopicOverlap(
+    candidates,
+    semantic,
+    groups,
+    "transport",
+    "travel",
+  );
+  expect(scores.get("single")).toBe(0.83);
+  expect(scores.get("shared")).toBeGreaterThan(scores.get("single")!);
+  expect(scores.get("active")).toBeGreaterThan(scores.get("shared")!);
+  expect(scores.get("both")).toBeGreaterThan(scores.get("active")!);
+});
 
 it("uses recent search scores without suggesting learned meanings or overriding recall-based difficulty", async () => {
   const catalog: TopicCatalog = {

@@ -2,8 +2,13 @@ import { z } from "zod";
 
 const scoreSchema = z.record(z.string(), z.number());
 const groupsSchema = z.array(
-  z.object({ topicId: z.string(), scores: scoreSchema }),
+  z.object({
+    topicId: z.string(),
+    support: z.number().positive().default(1),
+    scores: scoreSchema,
+  }),
 );
+export type RecentTopicGroup = z.output<typeof groupsSchema>[number];
 
 export function localRecentSearchEnabled() {
   return (

@@ -16,6 +16,7 @@ export const topicRecommendationSchema = topicListSchema.extend({
   topicId: identifier,
   recentQueries,
   preferRecentTopic: z.boolean().default(false),
+  activeTopicId: identifier.optional(),
   seenMeaningIds: z.array(identifier).max(600).default([]),
   recentRecallPercent: z.number().int().min(0).max(100).optional(),
   excludeMeaningIds: z.array(identifier).default([]),

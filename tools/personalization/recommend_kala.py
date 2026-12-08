@@ -14,6 +14,10 @@ from e5_retrieval import BATCH_SIZE, E5Encoder
 from kala_retrieval import DEFAULT_INDEX, DEFAULT_MODEL, ROOT
 
 
+TOPIC_SIMILARITY_WINDOW = 0.025
+MAX_TOPICS_PER_QUERY = 4
+
+
 def load_candidate_vectors(dimension):
     groups = json.loads((ROOT / "kala-local-topic-core.json").read_text(encoding="utf-8"))
     ids = list(dict.fromkeys(meaning_id for _, _, entries in groups for _, meaning_id in entries))
@@ -61,12 +65,12 @@ def score_candidates(query_vectors, vectors, queries, candidates, topics=None):
     np.put_along_axis(matrix, positions, scores, axis=1)
     weights = 1.0 / (1.0 + 0.08 * np.arange(len(queries)))
 
-    def combine(rows, columns):
-        values = np.average(matrix[np.ix_(rows, columns)], axis=0, weights=weights[rows])
+    def combine(rows, columns, evidence):
+        values = np.average(matrix[np.ix_(rows, columns)], axis=0, weights=evidence)
         return {ids[column]: float(value) for column, value in zip(columns, values, strict=True)}
 
     if not topics:
-        return combine(list(range(len(queries))), list(range(len(ids))))
+        return combine(list(range(len(queries))), list(range(len(ids))), weights)
 
     by_id = {meaning_id: index for index, meaning_id in enumerate(ids)}
     columns = {
@@ -76,12 +80,33 @@ def score_candidates(query_vectors, vectors, queries, candidates, topics=None):
     columns = {topic: members for topic, members in columns.items() if members}
     grouped_queries = {}
     for query_index, row in enumerate(matrix):
-        if columns:
-            topic = max(columns, key=lambda group: float(np.max(row[columns[group]])))
-            grouped_queries.setdefault(topic, []).append(query_index)
+        similarities = sorted(
+            ((topic, float(np.max(row[members]))) for topic, members in columns.items()),
+            key=lambda match: -match[1],
+        )
+        if not similarities:
+            continue
+        best = similarities[0][1]
+        near = [
+            (topic, 1.0 - (best - score) / TOPIC_SIMILARITY_WINDOW)
+            for topic, score in similarities[:MAX_TOPICS_PER_QUERY]
+            if best - score < TOPIC_SIMILARITY_WINDOW
+        ]
+        # Split this lookup's weight across topics, so adding a label cannot multiply its vote.
+        total = sum(affinity for _, affinity in near)
+        for topic, affinity in near:
+            weight = float(weights[query_index]) * affinity / total
+            grouped_queries.setdefault(topic, []).append((query_index, weight))
 
-    groups = sorted(grouped_queries, key=lambda topic: (-len(grouped_queries[topic]), grouped_queries[topic][0]))
-    return [{"topicId": topic, "scores": combine(grouped_queries[topic], columns[topic])} for topic in groups]
+    groups = []
+    for topic, evidence in grouped_queries.items():
+        rows, topic_weights = map(list, zip(*evidence, strict=True))
+        groups.append({
+            "topicId": topic,
+            "support": sum(topic_weights),
+            "scores": combine(rows, columns[topic], topic_weights),
+        })
+    return sorted(groups, key=lambda group: -group["support"])
 
 
 def handler_for(encoder, vectors):
