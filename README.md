@@ -31,6 +31,8 @@ Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS c�
 
 Để mở cả Android debug, đặt repo `fallen-mobile` cạnh `fallEN`, bật emulator hoặc kết nối thiết bị đã bật USB debugging, rồi chạy `npm.cmd run setup:all -- -Mobile`. Có thể thêm `-Serial` để chọn thiết bị.
 
+Setup nạp danh mục học KALA cho 18 chủ đề (A1–B1) và mở dịch vụ E5 + FAISS trên `127.0.0.1:8786`. Android lưu tối đa 50 lượt tra cứu hoàn tất gần nhất trên thiết bị, riêng theo tài khoản. E5 + FAISS gom các lượt tra theo chủ đề và xếp hạng nghĩa trong danh mục đã tuyển chọn. Màn Hôm nay phân bổ tối đa 10 thẻ giữa tối đa ba nhóm nổi bật. Luồng chọn thẻ loại nghĩa đã học, đã nhớ hoặc đã gặp và dùng kết quả ôn để điều chỉnh độ khó. Khi thiếu lịch sử hoặc dịch vụ ngữ nghĩa tạm thời chưa sẵn sàng, app dùng xếp hạng chủ đề và sở thích hiện có.
+
 ## Chạy local trên Windows
 
 Cần Node.js 22, npm và Java 21 trở lên. Kiểm tra cuối chạy trên Node22.23.4 và Android Studio JBR25; Functions triển khai dùng Node22. Không dùng project production cho seed/test.

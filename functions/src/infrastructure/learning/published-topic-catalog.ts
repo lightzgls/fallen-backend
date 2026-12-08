@@ -14,8 +14,12 @@ export async function readPublishedTopicCatalog(releaseId?: string) {
   if (release.hasLearningCatalog !== true) return undefined;
 
   const ref = db.collection("dictionaryReleases").doc(release.id);
-  const topics = ref.collection("learningTopics");
-  const candidates = ref.collection("learningMeanings");
+  const edition = release.localKalaTopicEdition;
+  const catalog = edition
+    ? ref.collection("localTopicCatalogs").doc(edition)
+    : ref;
+  const topics = catalog.collection("learningTopics");
+  const candidates = catalog.collection("learningMeanings");
   return {
     releaseId: ref.id,
     async listTopics(): Promise<LearningTopic[]> {
@@ -31,19 +35,36 @@ export async function readPublishedTopicCatalog(releaseId?: string) {
         ? { id: topic.id, title: topic.get("title") }
         : undefined;
     },
-    async listCandidates(topicId: string): Promise<TopicCandidate[]> {
-      const snapshot = await candidates
-        .where("topicIds", "array-contains", topicId)
-        .get();
+    async listCandidates(topicId?: string): Promise<TopicCandidate[]> {
+      const query = topicId
+        ? candidates.where("topicIds", "array-contains", topicId)
+        : candidates;
+      const snapshot = await query.get();
       return snapshot.docs.map((doc) => doc.data() as TopicCandidate);
     },
     async readCandidates(meaningIds: string[]): Promise<TopicCandidate[]> {
+      if (!meaningIds.length) return [];
       const snapshots = await db.getAll(
         ...[...new Set(meaningIds)].map((id) => candidates.doc(id)),
       );
-      return snapshots.flatMap((doc) =>
+      const resolved = snapshots.flatMap((doc) =>
         doc.exists ? [doc.data() as TopicCandidate] : [],
       );
+      const missing = snapshots.filter((doc) => !doc.exists);
+      if (edition && missing.length) {
+        // Previously downloaded local packs may still have queued progress.
+        const prior = await db.getAll(
+          ...missing.map(({ id }) =>
+            ref.collection("learningMeanings").doc(id),
+          ),
+        );
+        resolved.push(
+          ...prior.flatMap((doc) =>
+            doc.exists ? [doc.data() as TopicCandidate] : [],
+          ),
+        );
+      }
+      return resolved;
     },
   };
 }

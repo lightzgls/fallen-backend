@@ -83,6 +83,7 @@ export async function getTopicRecommendations(
   readProgress?: ReadTopicProgress,
   collect?: CollectRecommendations,
   published?: TopicCatalog,
+  semanticScores: ReadonlyMap<string, number> = new Map(),
 ) {
   if (published)
     return recommendFromCatalog(
@@ -91,6 +92,7 @@ export async function getTopicRecommendations(
       readWords,
       readProgress,
       collect,
+      semanticScores,
     );
   try {
     return await recommendFromCatalog(
@@ -131,6 +133,7 @@ async function recommendFromCatalog(
   readWords: ReadTopicWords,
   readProgress?: ReadTopicProgress,
   collect?: CollectRecommendations,
+  semanticScores: ReadonlyMap<string, number> = new Map(),
 ) {
   const { topicId, cefrLevel } = input;
   const allInterests = [...new Set(input.interestTopicIds)];
@@ -149,6 +152,12 @@ async function recommendFromCatalog(
     cefrLevel,
     progress?.reviews.filter((review) => review.day >= since) ?? [],
   );
+  if (
+    input.recentRecallPercent !== undefined &&
+    input.recentRecallPercent <= 50
+  ) {
+    difficulty.challengeCount = 0;
+  }
   const candidates = topicCandidates.map((sense) => {
     const scores: Record<string, number> = sense.scores;
     const topicScore = Object.hasOwn(scores, topicId) ? scores[topicId] : 0;
@@ -163,6 +172,8 @@ async function recommendFromCatalog(
   candidates.sort(
     (a, b) =>
       b.difficulty - a.difficulty ||
+      (semanticScores.get(b.meaningId) ?? 0) -
+        (semanticScores.get(a.meaningId) ?? 0) ||
       b.score - a.score ||
       a.meaningId.localeCompare(b.meaningId),
   );
@@ -170,7 +181,11 @@ async function recommendFromCatalog(
   const ordered = orderTopicSuggestions(
     candidates,
     difficulty,
-    new Set([...(state?.meanings.keys() ?? []), ...input.excludeMeaningIds]),
+    new Set([
+      ...(state?.meanings.keys() ?? []),
+      ...input.excludeMeaningIds,
+      ...input.seenMeaningIds,
+    ]),
     progress?.newMeaningCount ?? 0,
     maxItems,
   );
@@ -179,6 +194,11 @@ async function recommendFromCatalog(
     readWords,
     maxItems,
     activeCatalog.releaseId,
+    new Set(
+      input.recentQueries.map((query) =>
+        query.normalize("NFKC").trim().toLowerCase(),
+      ),
+    ),
   );
   if (collect) {
     const byId = new Map(
@@ -209,6 +229,57 @@ async function recommendFromCatalog(
     releaseId: activeCatalog.releaseId,
     items,
   };
+}
+
+type TopicSuggestion = Awaited<ReturnType<typeof getTopicRecommendations>>;
+
+export function balanceTopicSuggestions(groups: TopicSuggestion[]) {
+  const limit = 10;
+  if (!groups.length) return undefined;
+  const lanes = groups
+    .filter(({ items }) => items.length)
+    .slice(0, 3)
+    .map((group) => ({
+      group,
+      regular: group.items.filter(({ isChallenge }) => !isChallenge),
+      challenges: group.items.filter(({ isChallenge }) => isChallenge),
+      count: 0,
+    }));
+  if (!lanes.length) return undefined;
+  const seen = new Set<string>();
+  type Card = TopicSuggestion["items"][number] & { topicId: string };
+  const regular: Card[] = [];
+  const challenges: Card[] = [];
+
+  function take(
+    lane: (typeof lanes)[number],
+    pool: "regular" | "challenges",
+    into: Card[],
+  ) {
+    const eligible = lane[pool].find(({ wordId }) => !seen.has(wordId));
+    if (!eligible) return false;
+    seen.add(eligible.wordId);
+    lane.count++;
+    into.push({ ...eligible, topicId: lane.group.topicId });
+    return true;
+  }
+
+  for (const lane of lanes) {
+    if (challenges.length >= 2) break;
+    take(lane, "challenges", challenges);
+  }
+  if (lanes.length === 1 && challenges.length === 1)
+    take(lanes[0], "challenges", challenges);
+  while (regular.length + challenges.length < limit) {
+    const fewestFirst = [...lanes].sort((a, b) => a.count - b.count);
+    if (!fewestFirst.some((lane) => take(lane, "regular", regular))) break;
+  }
+  const items = [...regular, ...challenges];
+  const usedTopics = [...new Set(items.map(({ topicId }) => topicId))];
+  const primary =
+    lanes.find(({ group }) => group.topicId === usedTopics[0])?.group ??
+    lanes[0].group;
+  return { ...primary, topicId: primary.topicId, items };
 }
 
 function offlineTopicCandidates(topicId: string, releaseId: string) {
@@ -349,6 +420,7 @@ async function topicItems(
   readWords: ReadTopicWords,
   limit: number,
   releaseId = catalog.releaseId,
+  visitedSpellings: ReadonlySet<string> = new Set(),
 ) {
   const words = await readWords(releaseId, [
     ...new Set(ordered.map(({ candidate }) => candidate.wordId)),
@@ -359,7 +431,14 @@ async function topicItems(
     const meaning = word?.meanings?.find(
       (value: Data) => value.id === candidate.meaningId,
     );
-    if (!word || !meaning) continue;
+    if (
+      !word ||
+      !meaning ||
+      visitedSpellings.has(
+        String(word.spelling).normalize("NFKC").trim().toLowerCase(),
+      )
+    )
+      continue;
 
     items.push({
       wordId: candidate.wordId,

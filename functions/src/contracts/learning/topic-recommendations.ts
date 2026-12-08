@@ -7,8 +7,17 @@ export const topicListSchema = z.strictObject({
   interestTopicIds: z.array(identifier).max(30).default([]),
   useLearningProgress: z.boolean().default(false),
 });
+const recentQueries = z
+  .array(z.string().trim().min(2).max(100))
+  .max(50)
+  .default([]);
+
 export const topicRecommendationSchema = topicListSchema.extend({
   topicId: identifier,
+  recentQueries,
+  preferRecentTopic: z.boolean().default(false),
+  seenMeaningIds: z.array(identifier).max(600).default([]),
+  recentRecallPercent: z.number().int().min(0).max(100).optional(),
   excludeMeaningIds: z.array(identifier).default([]),
   collectSuggestions: z.boolean().default(false),
   previouslyShownMeaningIds: z.array(identifier).max(10).default([]),
@@ -27,6 +36,7 @@ const offlineTopicSchema = z.strictObject({
 
 export const offlineTopicPackSchema = offlineTopicSchema.extend({
   includeHarder: z.boolean().default(false),
+  recentQueries,
 });
 
 export const syncOfflineTopicSchema = offlineTopicSchema.extend({
