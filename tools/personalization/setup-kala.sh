@@ -14,7 +14,7 @@ usage() {
 Usage: setup-kala.sh [options]
   --venv <path>         Python 3.12 virtualenv directory (default: .local/kala-venv)
   --index-dir <path>    FAISS index directory (default: .local/kala-e5-index-v2)
-  --force-index         Remove existing index directory and re-download kala-faiss-v2
+  --force-index         Back up the existing index directory and re-download kala-faiss-v2
   --verify-only         Verify KALA dataset, E5 model, FAISS index, and sample search without reinstalling
   -h, --help            Show this help message
 EOF
@@ -100,10 +100,12 @@ fi
 
 if $force_index && [[ -d "$index_dir" ]]; then
   if [[ -f "$index_dir/index.json" || -f "$index_dir/meanings.faiss" || -f "$index_dir/senses.sqlite" ]]; then
-    echo "Removing existing FAISS index at $index_dir before re-downloading..."
-    rm -rf "$index_dir"
+    index_parent="$(dirname -- "$index_dir")"
+    backup_dir="$(mktemp -d -- "$index_parent/kala-faiss-backup.XXXXXXXX")"
+    echo "Backing up the existing FAISS index to $backup_dir before re-downloading..."
+    mv -- "$index_dir" "$backup_dir/"
   else
-    echo "Refusing to remove $index_dir because it does not look like a KALA FAISS index directory." >&2
+    echo "Refusing to move $index_dir because it does not look like a KALA FAISS index directory." >&2
     exit 1
   fi
 fi

@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Source this in any terminal that calls seed or local tooling:
 #   source ./tools/emulator-env.sh
 

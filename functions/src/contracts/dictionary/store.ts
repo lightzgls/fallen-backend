@@ -7,6 +7,7 @@ export interface SearchEntry {
   key: string;
   wordId: string;
   wordVersion: number;
+  spelling?: string;
 }
 
 /** Immutable lexical documents retain their existing rich entity representation. */
@@ -19,6 +20,7 @@ export interface DictionaryStore {
     wordIds: string[],
   ): Promise<Map<string, Data>>;
   readWord(wordId: string, releaseId?: string): Promise<Data>;
+  readWordPage(releaseId: string, wordIds: string[]): Promise<Data[]>;
   readWordVersion(wordId: string, version: number): Promise<Data>;
   listPublicReleases(): Promise<string[]>;
   listConnections(input: ConnectionsInput): Promise<Data[]>;

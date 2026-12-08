@@ -166,6 +166,10 @@ mapfile -t emulator_ports < <(node -e '
 ' "$repo_root/firebase.json")
 
 ports=("$admin_port" "${emulator_ports[@]}")
+kala_recommendation_port=8786
+if $setup_all; then
+  ports+=("$kala_recommendation_port")
+fi
 
 ui_port="$(node -e '
   const fs = require("node:fs");
@@ -323,8 +327,10 @@ connect_mobile_app() {
     fi
   done
 
-  echo "Dang nap du lieu va tai khoan demo vao Firebase Emulator..."
-  (cd "$repo_root" && npm run seed)
+  if ! $setup_all; then
+    echo "Dang nap du lieu va tai khoan demo vao Firebase Emulator..."
+    (cd "$repo_root" && npm run seed)
+  fi
 
   local learner_email="${SEED_LEARNER_EMAIL:-learner@fallen.local}"
   local seed_password="${SEED_PASSWORD:-Local-demo-2026!}"
@@ -362,6 +368,7 @@ connect_mobile_app() {
 
 firebase_pid=""
 admin_pid=""
+kala_pid=""
 cleaning_up=false
 
 kill_process_group() {
@@ -389,8 +396,10 @@ cleanup() {
   fi
   kill_process_group "$admin_pid"
   kill_process_group "$firebase_pid"
+  kill_process_group "$kala_pid"
   wait "$admin_pid" 2>/dev/null || true
   wait "$firebase_pid" 2>/dev/null || true
+  wait "$kala_pid" 2>/dev/null || true
 }
 
 trap 'cleanup; exit 130' INT
@@ -425,19 +434,33 @@ if [[ ! -f "$admin_env_file" ]]; then
   echo "Da tao admin-web/.env.local tu cau hinh emulator mau."
 fi
 
+if $setup_all; then
+  kala_python="${kala_venv:-$repo_root/.local/kala-venv}/bin/python"
+  export FALLEN_KALA_RECOMMENDER_PORT="$kala_recommendation_port"
+  setsid "$kala_python" -X utf8 -B "$script_dir/personalization/recommend_kala.py" \
+    --port "$kala_recommendation_port" 9>&- &
+  kala_pid=$!
+fi
+
 echo "Dang khoi dong Firebase backend va admin web..."
 echo "Nhan Ctrl+C de dung ca hai."
 
-setsid bash -c 'cd "$1" && exec npm run emulators' _ "$repo_root" &
+setsid bash -c 'cd "$1" && exec npm run emulators' _ "$repo_root" 9>&- &
 firebase_pid=$!
 
-setsid bash -c 'cd "$1" && exec npm run dev' _ "$repo_root" &
+setsid bash -c 'cd "$1" && exec npm run dev' _ "$repo_root" 9>&- &
 admin_pid=$!
 
 start_ts="$(date +%s)"
 ready=false
 
 while true; do
+  if $setup_all && ! kill -0 "$kala_pid" 2>/dev/null; then
+    kala_status=0
+    wait "$kala_pid" || kala_status=$?
+    echo "KALA E5 + FAISS da dung (exit code $kala_status). Xem log phia tren." >&2
+    exit 1
+  fi
   if ! kill -0 "$firebase_pid" 2>/dev/null; then
     wait "$firebase_pid" || status=$?
     echo "Firebase da dung (exit code ${status:-1}). Xem log phia tren." >&2

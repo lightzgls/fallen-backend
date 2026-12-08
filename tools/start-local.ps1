@@ -137,11 +137,13 @@ if ($Mobile -and -not (Test-Path -LiteralPath $mobileScript -PathType Leaf)) {
 
 $firebaseConfig = Get-Content -LiteralPath (Join-Path $repoRoot 'firebase.json') -Raw | ConvertFrom-Json
 $adminPort = 5173
+$kalaRecommendationPort = 8786
 $emulatorPorts = $firebaseConfig.emulators.PSObject.Properties |
   ForEach-Object { $_.Value } |
   Where-Object { $_.port -and $_.enabled -ne $false } |
   ForEach-Object { [int]$_.port }
 $ports = @($adminPort) + @($emulatorPorts)
+if ($SetupAll) { $ports += $kalaRecommendationPort }
 
 foreach ($port in $ports) {
   Assert-LocalPortAvailable -Port $port
@@ -182,6 +184,18 @@ try {
   if (-not (Test-Path -LiteralPath $adminEnvFile)) {
     Copy-Item -LiteralPath $adminEnvExample -Destination $adminEnvFile
     Write-Host 'Da tao admin-web/.env.local tu cau hinh emulator mau.' -ForegroundColor Yellow
+  }
+
+  if ($SetupAll) {
+    $environment = if ($KalaVenv) { [IO.Path]::GetFullPath($KalaVenv) }
+      elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'fallen-kala\venv312' }
+      else { Join-Path $repoRoot '.local\kala-venv' }
+    $kalaPython = Join-Path $environment 'Scripts\python.exe'
+    $script = Join-Path $PSScriptRoot 'personalization\recommend_kala.py'
+    $env:FALLEN_KALA_RECOMMENDER_PORT = "$kalaRecommendationPort"
+    $processes['KALA E5 + FAISS'] = Start-Process -FilePath $kalaPython `
+      -ArgumentList @('-X', 'utf8', '-B', ('"' + $script + '"'), '--port', "$kalaRecommendationPort") `
+      -WorkingDirectory $repoRoot -NoNewWindow -PassThru
   }
 
   Write-Host 'Dang khoi dong Firebase backend va admin web...' -ForegroundColor Cyan
