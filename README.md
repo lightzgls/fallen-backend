@@ -19,7 +19,7 @@ Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng b
 
 ## Setup toàn bộ fallEN trên Windows / Ubuntu
 
-Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể.
+Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể. Trên Ubuntu 24.04, cài gói `python3.12-venv` nếu Python chưa tạo được môi trường ảo.
 
 ```powershell
 # Windows (PowerShell)
