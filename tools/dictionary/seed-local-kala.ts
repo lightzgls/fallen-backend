@@ -7,7 +7,7 @@ import { validateManifest } from "./validate.js";
 import { stageRelease } from "./stage.js";
 import { commitRelease } from "./commit.js";
 import {
-  loadKalaTopicCore,
+  loadKalaTopics,
   seedLocalKalaTopics,
 } from "./seed-local-kala-topics.js";
 import { seedLocalKalaSearchIndex } from "./seed-local-kala-search-index.js";
@@ -125,15 +125,14 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
   const prefix = `kala-local-${hash(data).slice(0, 16)}-`;
   const config = (await db.doc("config/dictionary").get()).data();
   const baseId = config?.activeReleaseId as string | undefined;
-  const core = await loadKalaTopicCore();
+  const topics = await loadKalaTopics();
   if (baseId?.startsWith(prefix)) {
     await seedLocalKalaSearchIndex(baseId);
     if (
       config?.learningCatalogReleaseId !== baseId ||
-      config.localKalaTopicEdition !== core.edition
+      config.localKalaTopicEdition !== topics.edition
     ) {
-      const kala = reviewManifestSchema.parse(JSON.parse(data));
-      await seedLocalKalaTopics(baseId, kala, core);
+      await seedLocalKalaTopics(baseId, topics);
     }
     console.log(`KALA is already active (${baseId}).`);
     return;
@@ -217,7 +216,7 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
     releaseRef,
   );
   await seedLocalKalaSearchIndex(releaseId);
-  await seedLocalKalaTopics(releaseId, kala, core);
+  await seedLocalKalaTopics(releaseId, topics);
   console.log(
     `KALA dictionary active (${releaseId}, ${manifest.words.length} words).`,
   );
