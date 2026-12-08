@@ -100,7 +100,7 @@ Mô phỏng chấm theo độ chính xác đã đặt và chọn trong các Nân
 
 Ở các hành trình V4 mới, seed quyết định thứ tự Dựng Khiên và Hút Năng Lượng của quái tinh anh và Fire Worm. Nhịp Tích Lực rồi tung đòn mạnh của Fire Worm luôn được giữ. Phiên lưu từ trước cập nhật tiếp tục theo thứ tự ý định cũ.
 
-Mỗi hành trình hạ Fire Worm nhận 1.000 XP. Chỉ chiến thắng đầu tiên của tài khoản có thành tích Lần đầu hạ Fire Worm. Kết quả và phần thưởng được ghi cùng giao dịch chấm đáp án cuối, còn lệnh gửi lại chỉ đọc kết quả đã ghi. Với hành trình đã thắng từ trước, backend dùng lần ghi kết quả Firestore sớm nhất để xác định thành tích.
+Chiến thắng đầu tiên của tài khoản có thành tích **Lần đầu hạ Fire Worm**. Backend ghi thành tích cùng giao dịch chấm đáp án cuối. Lệnh gửi lại đọc kết quả đã ghi. Với hành trình đã thắng trước khi có tính năng thành tích, backend dùng lần ghi kết quả Firestore sớm nhất để xác định chiến thắng đầu tiên.
 
 Browser tests dùng Chrome đã cài, thực hiện đăng nhập bằng Auth emulator và gọi Callable thật. Sau khi build Functions, chạy:
 

@@ -80,7 +80,7 @@ export interface SurvivalV4Run {
   energy: number;
   openingUltimate?: ReturnType<typeof castSurvivalV4Ultimate>;
   tokens: number;
-  rewards?: { xp: number; firstBossDefeated: boolean };
+  rewards?: { firstBossDefeated: boolean };
   upgraded: SurvivalV4UpgradeLevels;
   upgradeProgress?: SurvivalV4UpgradeProgress;
   attackCounts?: { C02: number; R01: number };

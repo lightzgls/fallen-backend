@@ -2050,7 +2050,6 @@ it.skipIf(!callableRoot)(
     const summary = await invoke("getSurvivalV4Summary", { runId: ref.id });
     expect(summary).toMatchObject({
       bossDefeated: true,
-      rewards: { xp: 1000, firstBossDefeated: true },
       words: [
         {
           wordId: question.wordId,
@@ -2059,6 +2058,10 @@ it.skipIf(!callableRoot)(
           incorrect: 0,
         },
       ],
+    });
+    expect(summary.rewards).toEqual({ firstBossDefeated: true });
+    expect((await ref.get()).get("rewards")).toEqual({
+      firstBossDefeated: true,
     });
 
     const restarted = await invoke("startSurvivalV4", {
@@ -2097,11 +2100,10 @@ it.skipIf(!callableRoot)(
       questionId: secondQuestion.id,
       choice: answerChoice(secondQuestion),
     });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: restarted.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: false },
+    const secondSummary = await invoke("getSurvivalV4Summary", {
+      runId: restarted.id,
     });
+    expect(secondSummary.rewards).toEqual({ firstBossDefeated: false });
     expect((await rewardRef.get()).data()).toEqual({ runId: finished.id });
     expect(
       await invoke("getSurvivalV4Summary", { runId: finished.id }),
@@ -2122,16 +2124,19 @@ it.skipIf(!callableRoot)(
     const { ref, invoke } = await seedRun(initial);
     const later = ref.parent.doc("legacy-second-win");
     await later.set({ ...initial, id: later.id });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: later.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: false },
+    const laterSummary = await invoke("getSurvivalV4Summary", {
+      runId: later.id,
     });
-    expect(
-      await invoke("getSurvivalV4Summary", { runId: ref.id }),
-    ).toMatchObject({
-      rewards: { xp: 1000, firstBossDefeated: true },
+    expect(laterSummary.rewards).toEqual({ firstBossDefeated: false });
+    const firstSummary = await invoke("getSurvivalV4Summary", {
+      runId: ref.id,
     });
+    expect(firstSummary.rewards).toEqual({ firstBossDefeated: true });
+
+    await ref.update({ rewards: { xp: 1000, firstBossDefeated: true } });
+    expect(await invoke("getSurvivalV4Summary", { runId: ref.id })).toEqual(
+      firstSummary,
+    );
   },
   60_000,
 );
@@ -2473,7 +2478,7 @@ it.skipIf(!callableRoot)(
     });
     expect(await invoke("answerSurvivalV4", answer)).toEqual(lost);
     const summary = await invoke("getSurvivalV4Summary", { runId: ref.id });
-    expect(summary.rewards).toEqual({ xp: 0, firstBossDefeated: false });
+    expect(summary.rewards).toEqual({ firstBossDefeated: false });
     expect(summary.words).toMatchObject([
       {
         wordId: question.wordId,

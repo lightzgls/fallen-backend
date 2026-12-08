@@ -41,7 +41,6 @@ import { id } from "../shared/values.js";
 import { checkVersion } from "../shared/validation.js";
 
 type Write = z.output<typeof survivalV4Write>;
-const fireWormVictoryXp = 1000;
 
 async function current(ctx: SurvivalV4Reader, input: Write) {
   const run = await ctx.run(input.runId);
@@ -125,9 +124,10 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
         ]);
         return {
           bossDefeated,
-          rewards: run.rewards ?? {
-            xp: bossDefeated ? fireWormVictoryXp : 0,
-            firstBossDefeated: bossDefeated && legacyFirstBossRun === run.id,
+          rewards: {
+            firstBossDefeated:
+              run.rewards?.firstBossDefeated ??
+              (bossDefeated && legacyFirstBossRun === run.id),
           },
           words: words.map((word) => ({
             ...word,
@@ -254,7 +254,6 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
         ]);
         if (next.status === "WON") {
           next.rewards = {
-            xp: fireWormVictoryXp,
             firstBossDefeated: !firstBossRunId,
           };
           ctx.saveFirstBossRun(firstBossRunId ?? run.id);
