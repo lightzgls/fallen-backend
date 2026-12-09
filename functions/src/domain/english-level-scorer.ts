@@ -29,6 +29,19 @@ export interface PlacementScoreResult {
   correctByLevel: Record<CefrLevel, number>;
 }
 
+export function scoreLegacyPlacementLevel(
+  correctByLevel: Readonly<Record<CefrLevel, number>>,
+): CefrLevel {
+  const passingAnswers = 3;
+  if (
+    correctByLevel.A1 < passingAnswers ||
+    correctByLevel.A2 < passingAnswers
+  ) {
+    return "A1";
+  }
+  return correctByLevel.B1 >= passingAnswers ? "B1" : "A2";
+}
+
 /**
  * Scores an English placement assessment using overall accuracy percentage
  * and maps it to an overall CEFR level (A1, A2, or B1).
@@ -50,7 +63,9 @@ export function scoreEnglishLevelAssessment(
   }
 
   const scorePercent =
-    totalQuestions === 0 ? 0 : Math.floor((totalCorrect * 100) / totalQuestions);
+    totalQuestions === 0
+      ? 0
+      : Math.floor((totalCorrect * 100) / totalQuestions);
 
   let cefrLevel: CefrLevel = "A1";
   if (scorePercent >= thresholds.b1MinPercent) {

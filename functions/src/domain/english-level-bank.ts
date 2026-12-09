@@ -12,9 +12,11 @@ interface Question {
   correct: AnswerOptionId;
 }
 
+export const legacyAssessmentVersion = "en-vocab-v1";
 export const assessmentVersion = "en-vocab-v2";
 
-// Original fallEN questions. Pilot CEFR bands refer to the target sense in context.
+// v1 and v2 use the same questions and answer key. Only their scoring differs.
+// Pilot CEFR bands refer to the target sense in context.
 export const questions: readonly Question[] = [
   {
     id: "milk-drink",

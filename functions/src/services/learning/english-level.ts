@@ -8,9 +8,13 @@ import {
 import type { ProfileStore } from "../../contracts/profile/store.js";
 import {
   assessmentVersion,
+  legacyAssessmentVersion,
   questions,
 } from "../../domain/english-level-bank.js";
-import { scoreEnglishLevelAssessment } from "../../domain/english-level-scorer.js";
+import {
+  scoreEnglishLevelAssessment,
+  scoreLegacyPlacementLevel,
+} from "../../domain/english-level-scorer.js";
 import { fail } from "../../shared/errors.js";
 import { checkVersion } from "../../shared/validation.js";
 
@@ -27,7 +31,8 @@ export function getEnglishLevelAssessment() {
 }
 
 export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
-  if (input.assessmentVersion !== assessmentVersion) {
+  const isLegacy = input.assessmentVersion === legacyAssessmentVersion;
+  if (!isLegacy && input.assessmentVersion !== assessmentVersion) {
     fail(
       "VALIDATION_FAILED",
       "Bài ước lượng đã được cập nhật. Hãy tải lại câu hỏi.",
@@ -49,8 +54,10 @@ export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
 
   const scored = scoreEnglishLevelAssessment(questions, answers);
   return {
-    cefrLevel: scored.cefrLevel,
-    assessmentVersion,
+    cefrLevel: isLegacy
+      ? scoreLegacyPlacementLevel(scored.correctByLevel)
+      : scored.cefrLevel,
+    assessmentVersion: input.assessmentVersion,
     totalCorrect: scored.totalCorrect,
     totalQuestions: scored.totalQuestions,
     scorePercent: scored.scorePercent,

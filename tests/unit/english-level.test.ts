@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assessmentVersion,
+  legacyAssessmentVersion,
   questions,
 } from "../../functions/src/domain/english-level-bank.js";
 import {
@@ -80,7 +81,26 @@ describe("initial English level assessment", () => {
     },
   );
 
-  it("rejects stale, incomplete, duplicate and foreign questions", () => {
+  it.each([
+    [3, 2, 4, "A1"],
+    [3, 3, 2, "A2"],
+    [3, 3, 3, "B1"],
+  ] as const)(
+    "keeps v1 scoring for %s/%s/%s correct answers",
+    (a1, a2, b1, cefrLevel) => {
+      expect(
+        estimateEnglishLevel({
+          assessmentVersion: legacyAssessmentVersion,
+          answers: answers(a1, a2, b1),
+        }),
+      ).toMatchObject({
+        cefrLevel,
+        assessmentVersion: legacyAssessmentVersion,
+      });
+    },
+  );
+
+  it("rejects unknown versions, incomplete, duplicate and foreign questions", () => {
     const current = answers(4, 4, 4);
     expect(() =>
       estimateEnglishLevel({ assessmentVersion: "old", answers: current }),
@@ -113,14 +133,43 @@ describe("scoreEnglishLevelAssessment", () => {
           index < correctCount ? question.correct : ("b" as const),
         ]),
       );
-      expect(scoreEnglishLevelAssessment(sampleTenQuestions, answerMap)).toMatchObject(
-        {
-          cefrLevel: expectedLevel,
-          totalCorrect: correctCount,
-          totalQuestions: 10,
-          scorePercent: expectedPercent,
-        },
+      expect(
+        scoreEnglishLevelAssessment(sampleTenQuestions, answerMap),
+      ).toMatchObject({
+        cefrLevel: expectedLevel,
+        totalCorrect: correctCount,
+        totalQuestions: 10,
+        scorePercent: expectedPercent,
+      });
+    },
+  );
+
+  it.each([
+    [8, 40, "A1"],
+    [9, 45, "A2"],
+  ] as const)(
+    "scores %s/20 as %s%% and places the learner in %s",
+    (correctCount, scorePercent, cefrLevel) => {
+      const firstHalf = new Map(
+        sampleTenQuestions
+          .slice(0, correctCount)
+          .map(({ id, correct }) => [id, correct]),
       );
+      const twentyQuestions = [
+        ...sampleTenQuestions,
+        ...sampleTenQuestions.map((question) => ({
+          ...question,
+          id: "extra-" + question.id,
+        })),
+      ];
+      expect(
+        scoreEnglishLevelAssessment(twentyQuestions, firstHalf),
+      ).toMatchObject({
+        totalCorrect: correctCount,
+        totalQuestions: 20,
+        scorePercent,
+        cefrLevel,
+      });
     },
   );
 

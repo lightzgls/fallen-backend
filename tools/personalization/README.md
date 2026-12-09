@@ -116,6 +116,8 @@ Android hiển thị các nhãn CEFR **A1, A2 và B1**. Bài `en-vocab-v2` gồm
 
 Backend dùng A1 làm mức khởi điểm mặc định và chấm theo phần trăm tổng số câu đúng (`scorePercent = floor(totalCorrect * 100 / totalQuestions)`): đạt từ `45%` trở lên gợi ý **A2**, đạt từ `75%` trở lên gợi ý **B1** (trên 12 câu: 0–5 câu → A1, 6–8 câu → A2, 9–12 câu → B1). Các ngưỡng là giả định thử nghiệm. Khi đổi câu hỏi hoặc quy tắc chấm, đổi `assessmentVersion` để app có thể tải lại phiên bản mới.
 
+Backend chỉ cấp đề v2 cho lượt mới. Với bài v1 đã mở, backend vẫn chấm và lưu theo quy tắc cũ: cần đúng ít nhất 3/4 câu ở cả A1 và A2 để đạt A2, và thêm ít nhất 3/4 câu B1 để đạt B1. Kết quả giữ phiên bản bài đã nộp.
+
 | Firebase Callable | Đầu vào | Kết quả |
 |---|---|---|
 | `getEnglishLevelAssessment` | `{}` | `{ assessmentVersion, questions }`. Mỗi câu có `id`, `context`, `target` và `options: [{ id, text }]`. |
