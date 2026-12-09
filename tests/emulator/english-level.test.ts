@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   assessmentVersion,
+  legacyAssessmentVersion,
   questions,
 } from "../../functions/src/domain/english-level-bank.js";
 import { englishLevelHandlers } from "../../functions/src/routes/english-level.js";
@@ -49,35 +50,58 @@ describe("English level profile", () => {
     ).toBeUndefined();
   });
 
-  it("scores on the server and saves only the derived level for an assessment", async () => {
-    const input = { assessmentVersion, answers: estimatedAnswers };
-    expect(
-      await englishLevelHandlers.estimate(publicActor, input),
-    ).toMatchObject({ cefrLevel: "A2" });
-    const save = {
-      ...input,
-      source: "ESTIMATED",
-      expectedProfileVersion: 1,
-      commandId: "level-test",
-    };
-    const expected = {
-      source: "ESTIMATED",
-      cefrLevel: "A2",
-      assessmentVersion,
-    };
-    expect(await englishLevelHandlers.save(learner, save)).toMatchObject({
-      englishLevel: expected,
-    });
-    expect(
-      ((await profileHandlers.getProfile(learner, {})) as Data).user
-        .englishLevel,
-    ).toEqual(expected);
-    expect(
-      await businessCode(
-        englishLevelHandlers.save(learner, { ...save, cefrLevel: "B1" }),
-      ),
-    ).toBe("VALIDATION_FAILED");
-  });
+  it.each([
+    [legacyAssessmentVersion, "A1"],
+    [assessmentVersion, "B1"],
+  ] as const)(
+    "scores and saves %s according to the version the learner opened",
+    async (version, cefrLevel) => {
+      const remaining = { A1: 3, A2: 2, B1: 4 };
+      const crossBandB1Answers = questions.map(
+        ({ id, cefrLevel, correct }) => ({
+          questionId: id,
+          optionId: remaining[cefrLevel]-- > 0 ? correct : null,
+        }),
+      );
+      expect(
+        await englishLevelHandlers.estimate(publicActor, {
+          assessmentVersion: version,
+          answers: crossBandB1Answers,
+        }),
+      ).toMatchObject({
+        cefrLevel,
+        assessmentVersion: version,
+        totalCorrect: 9,
+        totalQuestions: 12,
+        scorePercent: 75,
+        correctByLevel: { A1: 3, A2: 2, B1: 4 },
+      });
+      const save = {
+        assessmentVersion: version,
+        answers: crossBandB1Answers,
+        source: "ESTIMATED",
+        expectedProfileVersion: 1,
+        commandId: "level-test",
+      };
+      const expected = {
+        source: "ESTIMATED",
+        cefrLevel,
+        assessmentVersion: version,
+      };
+      expect(await englishLevelHandlers.save(learner, save)).toMatchObject({
+        englishLevel: expected,
+      });
+      expect(
+        ((await profileHandlers.getProfile(learner, {})) as Data).user
+          .englishLevel,
+      ).toEqual(expected);
+      expect(
+        await businessCode(
+          englishLevelHandlers.save(learner, { ...save, cefrLevel: "B1" }),
+        ),
+      ).toBe("VALIDATION_FAILED");
+    },
+  );
 
   it("rejects guest writes, stale profile versions and reused command IDs", async () => {
     const input = {
@@ -128,6 +152,7 @@ describe("English level profile", () => {
         return ((await response.json()) as Data).result;
       };
       const assessment = await call("getEnglishLevelAssessment", {});
+      expect(assessment.assessmentVersion).toBe(assessmentVersion);
       expect(assessment.questions).toHaveLength(12);
       expect(assessment.questions[0]).not.toHaveProperty("correct");
       expect(

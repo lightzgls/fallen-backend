@@ -8,12 +8,15 @@ import {
 import type { ProfileStore } from "../../contracts/profile/store.js";
 import {
   assessmentVersion,
+  legacyAssessmentVersion,
   questions,
 } from "../../domain/english-level-bank.js";
+import {
+  scoreEnglishLevelAssessment,
+  scoreLegacyPlacementLevel,
+} from "../../domain/english-level-scorer.js";
 import { fail } from "../../shared/errors.js";
 import { checkVersion } from "../../shared/validation.js";
-
-const passingAnswers = 3;
 
 export function getEnglishLevelAssessment() {
   return {
@@ -28,7 +31,8 @@ export function getEnglishLevelAssessment() {
 }
 
 export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
-  if (input.assessmentVersion !== assessmentVersion) {
+  const isLegacy = input.assessmentVersion === legacyAssessmentVersion;
+  if (!isLegacy && input.assessmentVersion !== assessmentVersion) {
     fail(
       "VALIDATION_FAILED",
       "Bài ước lượng đã được cập nhật. Hãy tải lại câu hỏi.",
@@ -48,19 +52,17 @@ export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
     );
   }
 
-  const correctByLevel = { A1: 0, A2: 0, B1: 0 };
-  for (const question of questions) {
-    if (answers.get(question.id) === question.correct)
-      correctByLevel[question.cefrLevel]++;
-  }
-  let cefrLevel: EnglishLevel["cefrLevel"] = "A1";
-  if (
-    correctByLevel.A1 >= passingAnswers &&
-    correctByLevel.A2 >= passingAnswers
-  ) {
-    cefrLevel = correctByLevel.B1 >= passingAnswers ? "B1" : "A2";
-  }
-  return { cefrLevel, assessmentVersion, correctByLevel };
+  const scored = scoreEnglishLevelAssessment(questions, answers);
+  return {
+    cefrLevel: isLegacy
+      ? scoreLegacyPlacementLevel(scored.correctByLevel)
+      : scored.cefrLevel,
+    assessmentVersion: input.assessmentVersion,
+    totalCorrect: scored.totalCorrect,
+    totalQuestions: scored.totalQuestions,
+    scorePercent: scored.scorePercent,
+    correctByLevel: scored.correctByLevel,
+  };
 }
 
 export function saveEnglishLevel(
