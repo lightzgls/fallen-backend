@@ -140,3 +140,15 @@ export {
   dispatchPublication,
   avatarGarbageCollection,
 } from "./handlers/jobs.js";
+
+export {
+  getAdminAssessment,
+  saveAdminAssessment,
+  discardAdminAssessment,
+  publishAdminAssessment,
+} from "./routes/assessment-admin.js";
+export {
+  getDictionaryEdit,
+  listDictionaryEdits,
+  saveDictionaryEdit,
+} from "./routes/dictionary-admin.js";

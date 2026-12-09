@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 function currentPath() {
-  return window.location.hash.replace(/^#/, "") || "/decks";
+  return window.location.hash.replace(/^#/, "") || "/assessment";
 }
 export function useNavigation(phase: string) {
   const [path, setPath] = useState(currentPath);

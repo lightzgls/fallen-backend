@@ -1,3 +1,4 @@
+import type { AssessmentBank } from "../../contracts/learning/assessment-admin.js";
 import type { Actor } from "../../contracts/callable.js";
 import {
   answerOptions,
@@ -15,7 +16,12 @@ import { checkVersion } from "../../shared/validation.js";
 
 const passingAnswers = 3;
 
-export function getEnglishLevelAssessment() {
+const defaultBank: AssessmentBank = { assessmentVersion, questions };
+
+export function getEnglishLevelAssessment({
+  assessmentVersion,
+  questions,
+}: AssessmentBank = defaultBank) {
   return {
     assessmentVersion,
     questions: questions.map(({ id, context, target, options }) => ({
@@ -27,7 +33,10 @@ export function getEnglishLevelAssessment() {
   };
 }
 
-export function estimateEnglishLevel(input: EnglishLevelAssessmentInput) {
+export function estimateEnglishLevel(
+  input: EnglishLevelAssessmentInput,
+  { assessmentVersion, questions }: AssessmentBank = defaultBank,
+) {
   if (input.assessmentVersion !== assessmentVersion) {
     fail(
       "VALIDATION_FAILED",
@@ -67,6 +76,8 @@ export function saveEnglishLevel(
   actor: Actor,
   input: SaveEnglishLevelInput,
   store: ProfileStore,
+  readBank: (version: string) => Promise<AssessmentBank> = async () =>
+    defaultBank,
 ) {
   return store.command(actor, "saveEnglishLevel", input, async (tx) => {
     const user = (await tx.readProfile()) ?? fail("NOT_FOUND");
@@ -75,7 +86,10 @@ export function saveEnglishLevel(
     if (input.source === "SELF_SELECTED") {
       englishLevel = { source: input.source, cefrLevel: input.cefrLevel };
     } else {
-      const result = estimateEnglishLevel(input);
+      const result = estimateEnglishLevel(
+        input,
+        await readBank(input.assessmentVersion),
+      );
       englishLevel = {
         source: input.source,
         cefrLevel: result.cefrLevel,

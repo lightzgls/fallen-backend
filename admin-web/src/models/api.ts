@@ -1,3 +1,11 @@
+import type {
+  AssessmentEditorData,
+  AssessmentQuestion,
+  DictionaryChange,
+  DictionaryDraft,
+  DictionaryEditorData,
+  DraftCommand,
+} from "./admin-edits";
 import type { Word, WordPage } from "./dictionary";
 import type {
   Metadata,
@@ -24,6 +32,32 @@ import type {
 } from "./reports";
 import type { CommandStatus } from "./commands";
 export interface ApiMap {
+  getAdminAssessment: {
+    input: Record<string, never>;
+    output: AssessmentEditorData;
+  };
+  saveAdminAssessment: {
+    input: DraftCommand & { questions: AssessmentQuestion[] };
+    output: { version: number };
+  };
+  discardAdminAssessment: { input: DraftCommand; output: { version: number } };
+  publishAdminAssessment: {
+    input: DraftCommand;
+    output: { version: number; assessmentVersion: string };
+  };
+  getDictionaryEdit: {
+    input: { wordId: string };
+    output: DictionaryEditorData;
+  };
+  listDictionaryEdits: {
+    input: { after?: string };
+    output: { items: DictionaryDraft[]; after?: string };
+  };
+  saveDictionaryEdit: {
+    input: DraftCommand & { change: DictionaryChange };
+    output: { version: number };
+  };
+
   getAccess: {
     input: Record<string, never>;
     output: { uid: string; roles: string[] };

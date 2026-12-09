@@ -1,13 +1,24 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { identifier } from "../../functions/src/shared/validation.js";
 import { manifestSchema } from "./manifest.js";
 
 const [file, project, expectedVersion, commandId, ...extra] =
   process.argv.slice(2);
-if (!file || !project || !expectedVersion || !commandId || extra.length) {
+const [flag, releaseId, outputManifest] = extra;
+if (
+  !file ||
+  !project ||
+  !expectedVersion ||
+  !commandId ||
+  (extra.length &&
+    (flag !== "--admin-edits" ||
+      !releaseId ||
+      !outputManifest ||
+      extra.length !== 3))
+) {
   throw new Error(
-    "Usage: tsx tools/dictionary/publish-file.ts <manifest> <project> <expected-config-version> <command-id>",
+    "Usage: tsx tools/dictionary/publish-file.ts <manifest> <project> <expected-config-version> <command-id> [--admin-edits <new-release-id> <output-manifest>]",
   );
 }
 const expected = z
@@ -40,4 +51,29 @@ if (
   );
 }
 const { publishDictionaryManifest } = await import("./publish.js");
-console.log(await publishDictionaryManifest(manifest, expected, commandId));
+if (releaseId && outputManifest) {
+  const { publishAdminDictionaryEdits } =
+    await import("./publish-admin-edits.js");
+  console.log(
+    await publishAdminDictionaryEdits(
+      manifest,
+      identifier.parse(releaseId),
+      expected,
+      commandId,
+      async (next) => {
+        const json = JSON.stringify(next, null, 2) + "\n";
+        try {
+          await writeFile(outputManifest, json, { flag: "wx" });
+        } catch (error) {
+          if (
+            (error as NodeJS.ErrnoException).code !== "EEXIST" ||
+            (await readFile(outputManifest, "utf8")) !== json
+          )
+            throw error;
+        }
+      },
+    ),
+  );
+} else {
+  console.log(await publishDictionaryManifest(manifest, expected, commandId));
+}

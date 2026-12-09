@@ -10,7 +10,18 @@ Backend phục vụ Android và web admin React/TypeScript/Vite theo ba tab tài
 - Release từ điển, canonical wordId/alias, tìm exact/prefix/fuzzy, quan hệ từ và pipeline IAM riêng.
 - Một kho cá nhân; flashcard/SRS với CAS độc lập, receipt chống lặp, bookmark, ngày học và thống kê UTC+7.
 - Game pin nguồn/WordCopy, PREPARING, chấm lần đầu, skip/cancel và kỷ lục.
-- Admin: chọn từ chỉ đọc; draft/học liệu/ảnh; CSV/XLSX và ảnh/ZIP; preview/đối chiếu/apply; publish nguyên tử; TTS; tình huống/quota AI; xử lý báo lỗi.
+- Admin: soạn và phát hành đề kiểm tra đầu vào, soạn thay đổi mục từ và ảnh, xử lý báo lỗi học liệu.
+
+Đề kiểm tra dùng bản nháp chung. Khi phát hành, backend lưu một phiên bản bất biến và chuyển con trỏ đề hiện hành. Các lượt học đã mở tiếp tục chấm theo phiên bản đã nhận.
+
+Thay đổi từ điển được lưu theo mã mục từ và bản phát hành đang chỉnh. Người có IAM của pipeline phát hành các thay đổi đã duyệt, dùng manifest nguồn của bản hiện hành và mã release mới.
+
+```text
+npx tsx tools/dictionary/publish-file.ts <active-manifest> <project> <expected-config-version> <command-id> --admin-edits <new-release-id> <output-manifest>
+```
+
+Giữ file manifest đầu ra để dùng cho lần phát hành tiếp theo. Pipeline dựng lại chỉ mục tra cứu và chỉ mục offline, rồi chuyển bản hiện hành. Nhập mã release đã công khai khi xác nhận báo lỗi từ điển đã được xử lý.
+
 - AI qua Gemini adapter: quota phiên, turn lease, REPLY_READY/ACK, tối đa 15 cặp, tổng kết. Không lưu transcript/message/context/reply trong Firestore, Tasks hoặc log.
 
 Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng backend](docs/backend-layers.md), [tổ chức module](docs/code-organization.md), [biên bản review độc lập](tests/review-record.md) và [bằng chứng nghiệm thu](docs/validation.md). Source thiết kế ở thư mục `fallen-design/` bên cạnh repo; Google Docs/Figma được liên kết trong contract.

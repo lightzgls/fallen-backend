@@ -8,6 +8,10 @@ export function useReportSource(
   const draft = useDraft(),
     mutation = useMutation();
   async function openSource(report: ContentReport) {
+    if (report.targetRef.type === "WORD") {
+      navigate(`/dictionary/${encodeURIComponent(report.targetRef.wordId)}`);
+      return;
+    }
     if (report.targetRef.type === "SPEECH") {
       navigate(`/speech/${encodeURIComponent(report.targetRef.wordId)}`);
       return;

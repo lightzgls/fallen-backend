@@ -1,10 +1,10 @@
 import { Decks } from "../features/content/Decks";
-import { DraftEditor } from "../features/content/DraftEditor";
 import { Catalog } from "../features/dictionary/Catalog";
 import { Imports } from "../features/imports/Imports";
+import { Assessments } from "../features/assessment/Assessments";
+import { DictionaryManager } from "../features/dictionary/DictionaryManager";
+import { DraftEditor } from "../features/content/DraftEditor";
 import { SpeechPage } from "../features/config/SpeechPage";
-import { Limit } from "../features/config/Limit";
-import { Topics } from "../features/config/Topics";
 import { Reports } from "../features/reports/Reports";
 export function FeatureRoute({
   path,
@@ -19,10 +19,20 @@ export function FeatureRoute({
   switch (section) {
     case "draft":
       return <DraftEditor navigate={navigate} onDirty={onDirty} />;
+    case "decks":
+      return <Decks navigate={navigate} />;
     case "catalog":
       return <Catalog navigate={navigate} />;
     case "imports":
       return <Imports navigate={navigate} onDirty={onDirty} />;
+    case "dictionary":
+      return (
+        <DictionaryManager
+          wordId={id ? decodeURIComponent(id) : undefined}
+          navigate={navigate}
+          onDirty={onDirty}
+        />
+      );
     case "speech":
       return (
         <SpeechPage
@@ -32,10 +42,6 @@ export function FeatureRoute({
           onDirty={onDirty}
         />
       );
-    case "topics":
-      return <Topics onDirty={onDirty} />;
-    case "limit":
-      return <Limit onDirty={onDirty} />;
     case "reports":
       return (
         <Reports
@@ -45,6 +51,6 @@ export function FeatureRoute({
         />
       );
     default:
-      return <Decks navigate={navigate} />;
+      return <Assessments onDirty={onDirty} />;
   }
 }

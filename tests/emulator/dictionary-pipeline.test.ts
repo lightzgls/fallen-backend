@@ -1,3 +1,5 @@
+import { publishAdminDictionaryEdits } from "../../tools/dictionary/publish-admin-edits.js";
+import { dictionaryAdminHandlers } from "../../functions/src/routes/dictionary-admin.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   publishDictionaryManifest,
@@ -7,6 +9,8 @@ import { dictionaryHandlers } from "../../functions/src/routes/dictionary.js";
 import { offlineRelease } from "../../functions/src/infrastructure/dictionary/offline-release.js";
 import type { Data } from "../../functions/src/shared/core.js";
 import {
+  admin,
+  learner,
   businessCode,
   publicActor,
   read,
@@ -65,6 +69,68 @@ beforeEach(async () => {
 });
 
 describe("operator-only immutable dictionary release pipeline", () => {
+  it("publishes editor updates and removals through the indexed pipeline", async () => {
+    const base = manifest();
+    await publishDictionaryManifest(base, 1, "seed-editor-release");
+    const update = {
+      commandId: "edit-alpha",
+      expectedVersion: 0,
+      change: {
+        operation: "UPSERT",
+        releaseId: base.releaseId,
+        wordId: "alpha",
+        baseVersion: 1,
+        authorizedImageIds: [],
+        entry: {
+          spelling: "alpha",
+          otherSpellings: ["alphas"],
+          meanings: [
+            { id: "meaning-alpha", text: "Nghĩa mới", partOfSpeech: "noun" },
+          ],
+        },
+      },
+    };
+    expect(
+      await businessCode(dictionaryAdminHandlers.save(learner, update)),
+    ).toBe("PERMISSION_DENIED");
+    await dictionaryAdminHandlers.save(admin, update);
+    await dictionaryAdminHandlers.save(admin, {
+      commandId: "retire-beta",
+      expectedVersion: 0,
+      change: {
+        operation: "RETIRE",
+        releaseId: base.releaseId,
+        wordId: "beta",
+        baseVersion: 1,
+      },
+    });
+    const result = await publishAdminDictionaryEdits(
+      base,
+      "release-from-editor",
+      2,
+      "publish-from-editor",
+    );
+    expect(
+      await publishAdminDictionaryEdits(
+        base,
+        "release-from-editor",
+        2,
+        "publish-from-editor",
+      ),
+    ).toEqual(result);
+    expect(await offlineRelease({ base: base.releaseId })).toMatchObject({
+      releaseId: result.releaseId,
+      changes: [
+        {
+          wordId: "alpha",
+          word: { version: 2, meanings: [{ text: "Nghĩa mới" }] },
+        },
+        { wordId: "beta", removed: true },
+      ],
+    });
+    expect((await read("dictionaryEdits/alpha"))?.pending).toBe(false);
+  });
+
   it("delivers published additions, updated versions and removals for an existing offline copy", async () => {
     const first = manifest();
     await publishDictionaryManifest(first, 1, "offline-first");

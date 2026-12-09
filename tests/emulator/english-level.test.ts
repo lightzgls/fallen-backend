@@ -1,3 +1,4 @@
+import { assessmentAdminHandlers } from "../../functions/src/routes/assessment-admin.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   assessmentVersion,
@@ -7,6 +8,7 @@ import { englishLevelHandlers } from "../../functions/src/routes/english-level.j
 import { profileHandlers } from "../../functions/src/routes/profile.js";
 import type { Data } from "../../functions/src/shared/types.js";
 import {
+  admin,
   businessCode,
   learner,
   otherLearner,
@@ -26,6 +28,43 @@ beforeEach(async () => {
 });
 
 describe("English level profile", () => {
+  it("publishes an immutable admin draft while grading an open beta assessment", async () => {
+    const revised = questions.map((question, i) =>
+      i === 0 ? { ...question, target: "milk drink", correct: "c" } : question,
+    );
+    const input = {
+      questions: revised,
+      expectedVersion: 0,
+      commandId: "admin-assessment-edit",
+    };
+    expect(
+      await businessCode(assessmentAdminHandlers.save(learner, input)),
+    ).toBe("PERMISSION_DENIED");
+    const saved = await assessmentAdminHandlers.save(admin, input);
+    expect(await assessmentAdminHandlers.save(admin, input)).toEqual(saved);
+    const published = await assessmentAdminHandlers.publish(admin, {
+      commandId: "admin-assessment-publish",
+      expectedVersion: 1,
+    });
+    const live = await englishLevelHandlers.getAssessment(publicActor, {});
+    expect(live.assessmentVersion).toBe(published.assessmentVersion);
+    expect(live.questions[0]).toMatchObject({ target: "milk drink" });
+    expect(live.questions[0]).not.toHaveProperty("correct");
+    const result = await englishLevelHandlers.estimate(publicActor, {
+      assessmentVersion,
+      answers: estimatedAnswers,
+    });
+    expect(result).toMatchObject({ cefrLevel: "A2", assessmentVersion });
+    expect(
+      await businessCode(
+        assessmentAdminHandlers.discard(admin, {
+          commandId: "stale-admin-assessment",
+          expectedVersion: 1,
+        }),
+      ),
+    ).toBe("CONFLICT");
+  });
+
   it("persists self-selection without replacing existing profile data", async () => {
     const input = {
       source: "SELF_SELECTED",

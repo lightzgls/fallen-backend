@@ -1,3 +1,4 @@
+import { readAssessment } from "../infrastructure/learning/assessment-admin.js";
 import {
   englishLevelAssessmentSchema,
   saveEnglishLevelSchema,
@@ -14,13 +15,15 @@ import {
 import { empty } from "../shared/validation.js";
 
 export const englishLevelHandlers = {
-  getAssessment: controller(empty, async () => getAssessment()),
+  getAssessment: controller(empty, async () =>
+    getAssessment(await readAssessment()),
+  ),
   estimate: controller(englishLevelAssessmentSchema, async (_actor, input) =>
-    estimate(input),
+    estimate(input, await readAssessment(input.assessmentVersion)),
   ),
   save: controller(
     saveEnglishLevelSchema,
-    (actor, input) => save(actor, input, profileStore),
+    (actor, input) => save(actor, input, profileStore, readAssessment),
     requireUser,
   ),
 };

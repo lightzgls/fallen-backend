@@ -1,5 +1,4 @@
 import type { ContentReport } from "../../models";
-import { Notice } from "../../components/Ui";
 import { dateLabel } from "./labels";
 export function ReportContext({
   report,
@@ -40,14 +39,7 @@ export function ReportContext({
         <dt>Ngày gửi</dt>
         <dd>{dateLabel(report.createdAt)}</dd>
       </dl>
-      {["SET_WORD", "SPEECH"].includes(report.targetRef.type) ? (
-        <button onClick={() => void onOpenSource(report)}>Mở nguồn sửa</button>
-      ) : (
-        <Notice>
-          Nghĩa từ điển gốc chỉ đọc. Chuyển Chờ phát hành để người vận hành xử
-          lý danh mục.
-        </Notice>
-      )}
+      <button onClick={() => void onOpenSource(report)}>Mở nguồn sửa</button>
     </section>
   );
 }
