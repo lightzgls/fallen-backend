@@ -142,13 +142,37 @@ if (
   await batch.commit();
 }
 if (process.env.SEED_SURVIVAL === "true") await seedSurvivalDeck(manifest);
+if (process.env.FALLEN_SEED_KALA === "1") {
+  const { seedLocalKala } = await import("./dictionary/seed-local-kala.js");
+  await seedLocalKala();
+}
 if (process.env.SEED_SURVIVAL_V4 === "true") {
   const history = db.collection("users/demo-learner/vocabularyEncounters");
   const encounteredAt = Timestamp.now();
-  const entries = manifest.words.map((word) => {
-    const sense = { wordId: word.wordId, senseId: word.meanings[0].id };
+  const senses = manifest.words.map((word) => ({
+    wordId: word.wordId,
+    senseId: word.meanings[0].id,
+  }));
+  const releaseId = (await db.doc("config/dictionary").get()).get(
+    "activeReleaseId",
+  );
+  const synonyms = await db
+    .collection(`dictionaryReleases/${releaseId}/connections`)
+    .where("type", "==", "SYNONYM")
+    .where("active", "==", true)
+    .limit(6)
+    .get();
+  for (const connection of synonyms.docs) {
+    const link = connection.data();
+    senses.push(
+      { wordId: link.sourceWordId, senseId: link.sourceMeaningId },
+      { wordId: link.targetWordId, senseId: link.targetMeaningId },
+    );
+  }
+  const unique = new Map(senses.map((sense) => [hash(sense), sense]));
+  const entries = [...unique].map(([id, sense]) => {
     return {
-      ref: history.doc(hash(sense)),
+      ref: history.doc(id),
       data: { ...sense, encounteredAt, encounterCount: 1, sources: ["DEMO"] },
     };
   });
@@ -158,10 +182,6 @@ if (process.env.SEED_SURVIVAL_V4 === "true") {
       if (!existing[index].exists) tx.create(entry.ref, entry.data);
     }
   });
-}
-if (process.env.FALLEN_SEED_KALA === "1") {
-  const { seedLocalKala } = await import("./dictionary/seed-local-kala.js");
-  await seedLocalKala();
 }
 await db.terminate();
 console.log(

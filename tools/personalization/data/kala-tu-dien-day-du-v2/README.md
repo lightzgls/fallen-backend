@@ -58,7 +58,18 @@ py -3.12 -B tools/dictionary/kala/export_synonyms.py --input .local/kala-source/
 
 Script chỉ đọc SQLite và từ chối ghi đè đầu ra. Sau khi đối chiếu kết quả, thay `connections.review.json` bằng tệp đã tạo. Seed KALA tự kiểm tra checksum manifest, ghép ID/phiên bản theo kho đang có và xuất bản release local mới chứa các quan hệ. Chạy `npm run setup:all` như bình thường, hoặc `npm run seed` với biến môi trường emulator và `FALLEN_SEED_KALA=1` khi các dịch vụ đã mở. Các lần seed sau dùng lại cùng release.
 
-Game chỉ hỏi đồng nghĩa khi cả hai nghĩa đã có trong vốn từ người chơi và đủ đáp án nhiễu. Khi chưa có cặp phù hợp, game chọn dạng câu khác. Các từ đồng nghĩa khác trong cùng nguồn bị loại khỏi đáp án nhiễu để tránh nhiều đáp án đúng. Không đổi dữ liệu lexical hay chỉ mục E5/FAISS đang ghim.
+Game chỉ hỏi đồng nghĩa khi cả hai nghĩa đã có trong vốn từ người chơi và đủ đáp án nhiễu. Khi chưa có cặp phù hợp, game chọn dạng câu khác. Các quan hệ đã nhập được dùng để loại những từ đồng nghĩa đã biết khỏi đáp án nhiễu. Không đổi dữ liệu lexical hay chỉ mục E5/FAISS đang ghim.
+
+Với `SEED_SURVIVAL_V4=true`, tài khoản learner mẫu được thêm vài nghĩa từ các quan hệ đã xuất bản, do seed tự chọn từ dữ liệu. Không thêm từ vào lịch sử của tài khoản thật.
+
+Kiểm tra đủ 6 dạng qua Callable khi emulator và seed đã sẵn sàng:
+
+```powershell
+. ./tools/emulator-env.ps1
+npx tsx tools/verify-kala-survival.ts
+```
+
+Script tạo tài khoản QA riêng, lấy từ/nghĩa từ release đang hoạt động, chơi bằng Callable và xác nhận server chấm đúng cả 6 dạng. Script tự dọn tài khoản QA và dữ liệu của nó; không reset emulator hay ván learner đang chơi.
 
 ## Chạy lại export
 
