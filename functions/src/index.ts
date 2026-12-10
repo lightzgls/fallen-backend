@@ -79,6 +79,7 @@ export {
   startSurvivalV4,
   getSurvivalV4,
   getSurvivalV4Summary,
+  getSurvivalV4Vocabulary,
   beginSurvivalV4Encounter,
   chooseSurvivalV4Upgrade,
   rerollSurvivalV4Draft,

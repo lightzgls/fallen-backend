@@ -95,6 +95,14 @@ export interface SurvivalV4Question {
   clue?: string;
   review?: true;
   explanation?: SurvivalV4Explanation;
+  vocabulary?: SurvivalV4WordRef[];
+}
+
+export interface SurvivalV4WordRef {
+  wordId: string;
+  wordVersion: number;
+  senseId: string;
+  primary: boolean;
 }
 
 export interface SurvivalV4Explanation {
@@ -267,6 +275,18 @@ export function nextSurvivalV4Question(
     );
     const example = sense?.example;
     const translation = sense?.exampleTranslation;
+    const main = new Set([word.id, answer.id]);
+    const vocabulary = [
+      ...new Set([word.id, answer.id, ...question.options]),
+    ].map((key) => {
+      const item = sources.get(key)!;
+      return {
+        wordId: item.wordId,
+        wordVersion: item.wordVersion,
+        senseId: item.senseId,
+        primary: main.has(key),
+      };
+    });
     return {
       id,
       kind,
@@ -284,6 +304,7 @@ export function nextSurvivalV4Question(
       solution: survivalLabel(answer, direction),
       meaning: word.meaning,
       correctChoice: question.options.indexOf(answer.id),
+      vocabulary,
       explanation: {
         spelling: word.spelling,
         ...(typeof phonetic === "string" && phonetic.trim()

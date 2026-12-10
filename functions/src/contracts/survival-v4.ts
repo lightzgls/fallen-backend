@@ -58,6 +58,9 @@ export interface SurvivalV4Reader {
   endlessRecord(): Promise<number>;
   firstBossRunId(): Promise<string | undefined>;
   practicedWords(id: string): Promise<SurvivalV4Practice[]>;
+  vocabulary(
+    words: NonNullable<SurvivalV4Question["vocabulary"]>,
+  ): Promise<Data[]>;
 }
 
 export interface SurvivalV4WordCopy {

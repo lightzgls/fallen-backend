@@ -116,6 +116,10 @@ export interface SurvivalV4Run {
   draft: Draft | null;
   turn: SurvivalV4Turn | null;
   question: SurvivalV4Question | null;
+  lastVocabulary?: {
+    questionId: string;
+    words: NonNullable<SurvivalV4Question["vocabulary"]>;
+  };
   encounterTurns: number;
   answers: number;
   correct: number;
@@ -511,6 +515,9 @@ export function answerSurvivalV4Run(
         : {}),
       events,
     },
+    ...(run.mode === "ENDLESS" && question.vocabulary?.length
+      ? { lastVocabulary: { questionId, words: question.vocabulary } }
+      : {}),
   };
   if (result.outcome === "ONGOING") {
     return {

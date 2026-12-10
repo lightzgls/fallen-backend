@@ -59,6 +59,17 @@ function save(ctx: SurvivalV4Writer, run: SurvivalV4Run) {
 
 export function createSurvivalV4Service(store: SurvivalV4Store) {
   return {
+    vocabulary: (actor: Actor, input: { runId: string }) =>
+      store.read(actor, async (ctx) => {
+        const run = await ctx.run(input.runId);
+        if (!run) fail("SESSION_NOT_FOUND");
+        if (run.mode !== "ENDLESS") fail("FEATURE_UNAVAILABLE");
+        const last = run.lastVocabulary;
+        return {
+          questionId: last?.questionId ?? null,
+          items: last ? await ctx.vocabulary(last.words) : [],
+        };
+      }),
     start: (actor: Actor, input: z.output<typeof startSurvivalV4Input>) =>
       store.command(actor, "startSurvivalV4", input, async (ctx) => {
         const latest = await ctx.latest(input.mode);
@@ -66,7 +77,10 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
         if ("runId" in input) {
           if (prior?.id !== input.runId) fail("CONFLICT");
           checkVersion(prior.version, input.expectedVersion);
-        } else if (prior?.status === "BATTLE" || prior?.status === "CHECKPOINT") {
+        } else if (
+          prior?.status === "BATTLE" ||
+          prior?.status === "CHECKPOINT"
+        ) {
           fail("CONFLICT");
         }
         const pending = await ctx.pendingReviews();

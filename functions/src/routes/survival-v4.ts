@@ -4,6 +4,8 @@ import { callable } from "../handlers/callable.js";
 import { firebaseSurvivalV4Store } from "../infrastructure/game/survival-v4-store.js";
 import { createSurvivalV4Service } from "../services/survival-v4.js";
 import { fail } from "../shared/errors.js";
+import { z } from "zod";
+import { identifier } from "../shared/validation.js";
 
 const service = createSurvivalV4Service(firebaseSurvivalV4Store);
 
@@ -17,6 +19,11 @@ function requireSurvivalV4() {
 }
 
 export const survivalV4Handlers = {
+  vocabulary: controller(
+    z.object({ runId: identifier }).strict(),
+    service.vocabulary,
+    requireSurvivalV4,
+  ),
   start: controller(
     input.startSurvivalV4Input,
     service.start,
@@ -60,6 +67,10 @@ export const survivalV4Handlers = {
 export const startSurvivalV4 = callable(
   "startSurvivalV4",
   survivalV4Handlers.start,
+);
+export const getSurvivalV4Vocabulary = callable(
+  "getSurvivalV4Vocabulary",
+  survivalV4Handlers.vocabulary,
 );
 export const getSurvivalV4 = callable("getSurvivalV4", survivalV4Handlers.get);
 export const getSurvivalV4Summary = callable(

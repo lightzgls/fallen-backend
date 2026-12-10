@@ -19,6 +19,7 @@ import type {
   SurvivalV4Miss,
   SurvivalV4Vocabulary,
   SurvivalV4VocabularyBand,
+  SurvivalV4Question,
 } from "../../domain/survival-v4-questions.js";
 import { survivalV4SenseKey } from "../../domain/survival-v4-questions.js";
 import { dayKey } from "../../shared/clock.js";
@@ -28,6 +29,7 @@ import { assertActive } from "../firebase/access.js";
 import { command } from "../firebase/commands.js";
 import { db } from "../firebase/runtime.js";
 import { resolveRelease } from "../dictionary/word-reader.js";
+import { readWordVersion } from "../dictionary/word-reader.js";
 import { createLearningReads } from "../learning/reads.js";
 import { createLearningWrites } from "../learning/writes.js";
 import { survivalSynonyms } from "./survival-store.js";
@@ -86,6 +88,22 @@ function reader(actor: Actor, tx?: Transaction) {
       )?.id;
     },
     practicedWords: (id: string) => practicedWords(runRef(actor, id)),
+    async vocabulary(words: NonNullable<SurvivalV4Question["vocabulary"]>) {
+      const memberships = await getAll(
+        tx,
+        words.map(({ wordId }) =>
+          db.doc(`users/${actor.uid}/personalWords/${wordId}`),
+        ),
+      );
+      return Promise.all(
+        words.map(async (item, index) => ({
+          word: await readWordVersion(item.wordId, item.wordVersion, tx),
+          senseId: item.senseId,
+          primary: item.primary,
+          saved: memberships[index].get("active") === true,
+        })),
+      );
+    },
   };
 }
 
