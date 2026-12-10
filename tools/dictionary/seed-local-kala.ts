@@ -11,6 +11,7 @@ import {
   seedLocalKalaTopics,
 } from "./seed-local-kala-topics.js";
 import { seedLocalKalaSearchIndex } from "./seed-local-kala-search-index.js";
+import { loadKalaSynonyms, mergeKalaConnections } from "./kala-synonyms.js";
 import {
   writeLocalDictionaryWords,
   lexicalContent,
@@ -122,7 +123,11 @@ const defaultDataset = new URL(
 export async function seedLocalKala(dataset: string | URL = defaultDataset) {
   assertLocalEmulators();
   const data = await readFile(dataset, "utf8");
-  const prefix = `kala-local-${hash(data).slice(0, 16)}-`;
+  const synonyms = await loadKalaSynonyms(data, dataset);
+  const edition = synonyms
+    ? hash({ dictionary: hash(data), synonyms })
+    : hash(data);
+  const prefix = `kala-local-${edition.slice(0, 16)}-`;
   const config = (await db.doc("config/dictionary").get()).data();
   const baseId = config?.activeReleaseId as string | undefined;
   const topics = await loadKalaTopics();
@@ -174,19 +179,25 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
     releaseId,
     sources: [...sources.values()],
     words: [...words.values()],
-    connections: connections.docs.map((doc) => {
-      const {
-        id: _id,
-        releaseId: _release,
-        active: _active,
-        ...connection
-      } = doc.data();
-      return {
-        ...connection,
-        sourceWordVersion: words.get(connection.sourceWordId)!.version,
-        targetWordVersion: words.get(connection.targetWordId)!.version,
-      } as DictionaryManifest["connections"][number];
-    }),
+    connections: mergeKalaConnections(
+      connections.docs.map((doc) => {
+        const {
+          id: _id,
+          releaseId: _release,
+          active: _active,
+          ...connection
+        } = doc.data();
+        return {
+          ...connection,
+          sourceWordVersion: words.get(connection.sourceWordId)!.version,
+          targetWordVersion: words.get(connection.targetWordId)!.version,
+        } as DictionaryManifest["connections"][number];
+      }),
+      [...kala.connections, ...(synonyms?.connections ?? [])],
+      kala.words,
+      words,
+      owners,
+    ),
   };
   const validated = await validateManifest(manifest);
   const contentHash = hash(manifest);

@@ -42,7 +42,7 @@ CSV admin chỉ chọn các từ đã tồn tại trong release, không tạo ng
 Chỉ chuyển bảng `av` (Anh → Việt). Bảng `va` là chiều Việt → Anh và không
 được trộn vào kho mục từ tiếng Anh của fallEN. Các phần Anh–Anh, quan hệ và
 word-family không bị đoán thành nghĩa tiếng Việt hoặc kết nối ngữ nghĩa;
-chúng vẫn nằm trong SQLite nguồn. `connections` để rỗng.
+chúng vẫn nằm trong SQLite nguồn. Manifest của converter giữ `connections` rỗng. Quan hệ đồng nghĩa được trích riêng bằng `tools/dictionary/kala/export_synonyms.py` từ section 3, có kiểm tra hai chiều và nghĩa/từ loại rõ ràng. Pipeline seed local nhập tệp `connections.review.json` cạnh manifest và ghép các đầu quan hệ theo ID/phiên bản đang có. Xem [quy trình và cách tái tạo](../tools/personalization/data/kala-tu-dien-day-du-v2/README.md#đồng-nghĩa-cho-trò-chơi).
 
 ID từ là hash ổn định của khóa chuẩn hóa tương ứng `normalizeKey` của
 Fallen; ID nghĩa dựa trên từ gốc, từ loại và nội dung. Không bỏ dấu tiếng
