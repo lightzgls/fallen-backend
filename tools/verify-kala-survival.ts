@@ -28,6 +28,10 @@ const owner = db.doc(`users/${uid}`);
 const account = db.doc(`accountStates/${uid}`);
 const kinds = new Set<string>();
 let token = "";
+const callableRoot =
+  process.env.SURVIVAL_V4_CALLABLE_URL ??
+  "http://127.0.0.1:5001/demo-fallen/asia-southeast1";
+assert(new URL(callableRoot).hostname === "127.0.0.1");
 
 async function callable<T>(
   name: string,
@@ -37,18 +41,15 @@ async function callable<T>(
   let response: Response | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      response = await fetch(
-        `http://127.0.0.1:5001/demo-fallen/asia-southeast1/${name}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body,
-          signal: AbortSignal.timeout(60_000),
+      response = await fetch(`${callableRoot}/${name}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-      );
+        body,
+        signal: AbortSignal.timeout(60_000),
+      });
       break;
     } catch (error) {
       if (attempt === 2) throw error;
@@ -169,6 +170,11 @@ try {
     commandId: randomUUID(),
     mode: "ENDLESS",
   });
+  const empty = await callable<{ items: unknown[] }>(
+    "getSurvivalV4Vocabulary",
+    { runId: run.id },
+  );
+  assert.equal(empty.items.length, 0);
   for (let step = 0; step < 400 && kinds.size < 6; step++) {
     if (run.status === "LOST") {
       run = await callable<View>("startSurvivalV4", {
@@ -220,12 +226,70 @@ try {
         run.feedback?.correct,
         "The server did not accept its generated correct answer.",
       );
+      type Vocabulary = {
+        items: {
+          word: { wordId: string };
+          saved: boolean;
+          primary: boolean;
+          senseId: string;
+        }[];
+      };
+      const vocabulary = await callable<Vocabulary>("getSurvivalV4Vocabulary", {
+        runId: run.id,
+      });
+      assert.equal(vocabulary.items.length, question.vocabulary!.length);
+      for (const ref of question.vocabulary!)
+        assert(
+          vocabulary.items.some(
+            (item) =>
+              item.word.wordId === ref.wordId && item.senseId === ref.senseId,
+          ),
+        );
+      if (question.kind === "SYNONYM") {
+        const primary = vocabulary.items.filter((item) => item.primary);
+        assert.equal(primary.length, 2);
+        assert.notEqual(primary[0].word.wordId, primary[1].word.wordId);
+        const payload = {
+          wordId: primary[0].word.wordId,
+          source: "DICTIONARY",
+          commandId: randomUUID(),
+        };
+        await callable("saveWord", payload);
+        await callable("saveWord", payload);
+        const saved = await callable<Vocabulary>("getSurvivalV4Vocabulary", {
+          runId: run.id,
+        });
+        assert.equal(
+          saved.items.find(
+            (item) => item.word.wordId === primary[0].word.wordId,
+          )!.saved,
+          true,
+        );
+        assert.equal(
+          saved.items.find(
+            (item) => item.word.wordId === primary[1].word.wordId,
+          )!.saved,
+          false,
+        );
+        console.log(
+          "Endless vocabulary saved directly; synonym words retain independent saved states and retry uses the same command.",
+        );
+      }
     }
   }
   assert.deepEqual(
     kinds,
     new Set(["MEANING", "WORD", "BLANK", "LISTEN", "SPELLING", "SYNONYM"]),
   );
+  const journey = await callable<View>("startSurvivalV4", {
+    commandId: randomUUID(),
+    mode: "JOURNEY",
+  });
+  await assert.rejects(
+    () => callable("getSurvivalV4Vocabulary", { runId: journey.id }),
+    /FEATURE_UNAVAILABLE/,
+  );
+  console.log("Journey vocabulary access is rejected.");
   console.log(
     "KALA Callable verification passed: all six question kinds generated and graded.",
   );
