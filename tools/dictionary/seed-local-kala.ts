@@ -155,8 +155,16 @@ export async function seedLocalKala(dataset: string | URL = defaultDataset) {
     keys.docs.map((key) => [key.get("normalizedKey"), key.get("wordId")]),
   );
   const { words, reconciled } = mergeKalaWords(existing, kala.words, owners);
+  const publishedWords = new Map(existing.map((word) => [word.wordId, word]));
   for (const id of reconciled) {
     const word = words.get(id)!;
+    const published = publishedWords.get(id);
+    if (
+      published &&
+      hash(lexicalContent(published)) === hash(lexicalContent(word))
+    ) {
+      continue;
+    }
     const latest = (
       await db
         .collection(`words/${id}/versions`)
