@@ -1,0 +1,56 @@
+import { expect, it } from "vitest";
+import {
+  consumeDiscovery,
+  refillDiscovery,
+  remainingDiscovery,
+} from "../../functions/src/domain/survival-v4-discovery.js";
+import type { SurvivalV4Question } from "../../functions/src/domain/survival-v4-questions.js";
+
+const word = (index: number, wordVersion = 1) => ({
+  wordId: `word-${index}`,
+  senseId: `sense-${index}`,
+  wordVersion,
+  primary: false,
+});
+
+it("keeps unplayed words pinned while refilling and caps a packet at thirty distinct words", () => {
+  const first = refillDiscovery(undefined, "release-one", [word(1), word(2)]);
+  const next = refillDiscovery(first, "release-two", [
+    word(1, 2),
+    ...Array.from({ length: 40 }, (_, i) => word(i + 3)),
+  ]);
+  expect(next.items).toHaveLength(30);
+  expect(next.items[0]).toEqual(word(1));
+  expect(new Set(next.items.map((item) => item.wordId)).size).toBe(30);
+});
+
+it("consumes the tested words only, keeps distractors available and does not consume twice", () => {
+  const packet = refillDiscovery(undefined, "release", [
+    word(1),
+    word(2),
+    word(3),
+  ]);
+  const question = {
+    ...word(1),
+    vocabulary: [
+      { ...word(1), primary: true },
+      { ...word(2), primary: true },
+      word(3),
+    ],
+  } as SurvivalV4Question;
+  const next = consumeDiscovery(packet, question);
+  expect(remainingDiscovery(next)).toEqual([word(3)]);
+  expect(consumeDiscovery(next, question)).toEqual(next);
+  expect(refillDiscovery(next, "release", [word(4)]).items).toEqual([
+    word(3),
+    word(4),
+  ]);
+});
+
+it("leaves discovery unchanged when a history review is selected", () => {
+  const packet = refillDiscovery(undefined, "release", [word(1)]);
+  expect(consumeDiscovery(packet, word(7) as SurvivalV4Question)).toEqual(
+    packet,
+  );
+  expect(remainingDiscovery()).toEqual([]);
+});

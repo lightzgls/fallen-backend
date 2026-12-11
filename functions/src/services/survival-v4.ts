@@ -203,6 +203,7 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
           input.canListen === true,
           [...lookup],
           run.misses ?? [],
+          run,
         );
         const question = nextSurvivalV4Question(
           vocabulary,
@@ -221,6 +222,7 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
           history,
           submitted.filter((wordId) => activeWords.has(wordId)),
         );
+        ctx.consumeDiscovery(question);
         return save(ctx, {
           ...run,
           lookupWordIds: undefined,

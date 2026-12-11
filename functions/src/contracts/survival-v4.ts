@@ -90,7 +90,9 @@ export interface SurvivalV4Writer
     canListen: boolean,
     lookedUpWordIds: string[],
     misses: SurvivalV4Miss[],
+    run?: SurvivalV4Run,
   ): Promise<SurvivalV4Vocabulary>;
+  consumeDiscovery(question: SurvivalV4Question): void;
   pendingReviews(): Promise<{
     misses: SurvivalV4Miss[];
     saveBackfill?: () => void;

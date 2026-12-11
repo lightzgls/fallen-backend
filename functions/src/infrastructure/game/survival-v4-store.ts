@@ -33,6 +33,12 @@ import { readWordVersion } from "../dictionary/word-reader.js";
 import { createLearningReads } from "../learning/reads.js";
 import { createLearningWrites } from "../learning/writes.js";
 import { survivalSynonyms } from "./survival-store.js";
+import { survivalV4DiscoveryRef } from "./survival-v4-discovery.js";
+import {
+  consumeDiscovery,
+  remainingDiscovery,
+  type SurvivalV4Discovery,
+} from "../../domain/survival-v4-discovery.js";
 import {
   recordVocabularyEncounter,
   vocabularyEncounterRef,
@@ -260,6 +266,7 @@ async function history(
   lookedUpWordIds: string[],
   misses: SurvivalV4Miss[],
   now: Date,
+  discovery?: SurvivalV4Discovery,
 ): Promise<SurvivalV4Vocabulary> {
   const owner = db.doc(`users/${actor.uid}`);
   const [rated, encountered, duePlans] = await Promise.all([
@@ -300,7 +307,8 @@ async function history(
   }
   const unfocused = new Set([...learned.keys(), ...lookedUpWordIds]);
   const ids = [...new Set([...unfocused, ...meanings.keys()])];
-  if (!ids.length) return { words: [] };
+  if (!ids.length && !remainingDiscovery(discovery).length)
+    return { words: [] };
   const release = await resolveRelease(undefined, tx);
   const entries = await getAll(
     tx,
@@ -337,6 +345,35 @@ async function history(
         : [],
     );
   });
+  const pinned = remainingDiscovery(discovery);
+  const pinnedVersions = await getAll(
+    tx,
+    pinned.map((item) =>
+      db.doc(`words/${item.wordId}/versions/${item.wordVersion}`),
+    ),
+  );
+  for (const [index, item] of pinned.entries()) {
+    const word = pinnedVersions[index].data();
+    if (
+      word?.wordId !== item.wordId ||
+      word.version !== item.wordVersion ||
+      !word.meanings?.some((sense: { id: string }) => sense.id === item.senseId)
+    )
+      continue;
+    const existing = words.findIndex(
+      (value) =>
+        value.wordId === item.wordId &&
+        value.entry?.focusMeaningId === item.senseId,
+    );
+    const source = {
+      wordId: item.wordId,
+      wordVersion: item.wordVersion,
+      word,
+      entry: { focusMeaningId: item.senseId },
+    };
+    if (existing >= 0) words[existing] = source;
+    else words.push(source);
+  }
   const wordIds = new Set(words.map(({ wordId }) => wordId));
   const [synonyms, speechDocs, dueMemberships] = await Promise.all([
     release.connectionCount === 0
@@ -533,21 +570,37 @@ export const firebaseSurvivalV4Store: SurvivalV4Store = {
     return read(reader(actor));
   },
   command(actor, name, input, run) {
-    return command(actor, name, input, (tx, now) =>
-      run(
+    return command(actor, name, input, (tx, now) => {
+      let discovery: { runId: string; packet: SurvivalV4Discovery } | undefined;
+      return run(
         {
           ...reader(actor, tx),
           ...createLearningReads(actor, tx),
           ...createLearningWrites(actor, tx),
-          history: (canListen, lookedUpWordIds, misses) =>
-            history(
+          history: async (canListen, lookedUpWordIds, misses, activeRun) => {
+            if (activeRun?.mode === "ENDLESS") {
+              const packet = (
+                await tx.get(survivalV4DiscoveryRef(actor, activeRun.id))
+              ).data() as SurvivalV4Discovery | undefined;
+              if (packet) discovery = { runId: activeRun.id, packet };
+            }
+            return history(
               actor,
               tx,
               canListen,
               lookedUpWordIds,
               misses,
               now.toDate(),
-            ),
+              discovery?.packet,
+            );
+          },
+          consumeDiscovery: (question) => {
+            if (discovery)
+              tx.set(
+                survivalV4DiscoveryRef(actor, discovery.runId),
+                consumeDiscovery(discovery.packet, question),
+              );
+          },
           lookupHistory: (run) => lookupHistory(actor, tx, run),
           pendingReviews: () => pendingReviews(actor, tx),
           saveLookupHistory: (run, history, validated = []) =>
@@ -581,7 +634,7 @@ export const firebaseSurvivalV4Store: SurvivalV4Store = {
           },
         },
         now.toDate(),
-      ),
-    );
+      );
+    });
   },
 };
