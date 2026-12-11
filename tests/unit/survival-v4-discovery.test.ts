@@ -12,6 +12,17 @@ const word = (index: number, wordVersion = 1) => ({
   wordVersion,
   primary: false,
 });
+const question = (index: number): SurvivalV4Question => ({
+  ...word(index),
+  id: "question",
+  kind: "SYNONYM",
+  prompt: "brave",
+  options: ["bold", "book", "apple", "train"],
+  letters: [],
+  solution: "bold",
+  meaning: "can đảm",
+  correctChoice: 0,
+});
 
 it("keeps unplayed words pinned while refilling and caps a packet at thirty distinct words", () => {
   const first = refillDiscovery(undefined, "release-one", [word(1), word(2)]);
@@ -30,17 +41,17 @@ it("consumes the tested words only, keeps distractors available and does not con
     word(2),
     word(3),
   ]);
-  const question = {
-    ...word(1),
+  const attack = {
+    ...question(1),
     vocabulary: [
       { ...word(1), primary: true },
       { ...word(2), primary: true },
       word(3),
     ],
-  } as SurvivalV4Question;
-  const next = consumeDiscovery(packet, question);
+  };
+  const next = consumeDiscovery(packet, attack);
   expect(remainingDiscovery(next)).toEqual([word(3)]);
-  expect(consumeDiscovery(next, question)).toEqual(next);
+  expect(consumeDiscovery(next, attack)).toEqual(next);
   expect(refillDiscovery(next, "release", [word(4)]).items).toEqual([
     word(3),
     word(4),
@@ -49,8 +60,6 @@ it("consumes the tested words only, keeps distractors available and does not con
 
 it("leaves discovery unchanged when a history review is selected", () => {
   const packet = refillDiscovery(undefined, "release", [word(1)]);
-  expect(consumeDiscovery(packet, word(7) as SurvivalV4Question)).toEqual(
-    packet,
-  );
+  expect(consumeDiscovery(packet, question(7))).toEqual(packet);
   expect(remainingDiscovery()).toEqual([]);
 });
