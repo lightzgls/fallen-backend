@@ -5,6 +5,12 @@ import {
   remainingDiscovery,
 } from "../../functions/src/domain/survival-v4-discovery.js";
 import type { SurvivalV4Question } from "../../functions/src/domain/survival-v4-questions.js";
+import {
+  nextSurvivalV4Question,
+  survivalV4VocabularyBands,
+  survivalV4SenseKey,
+  type SurvivalV4VocabularyBand,
+} from "../../functions/src/domain/survival-v4-questions.js";
 
 const word = (index: number, wordVersion = 1) => ({
   wordId: `word-${index}`,
@@ -62,4 +68,54 @@ it("leaves discovery unchanged when a history review is selected", () => {
   const packet = refillDiscovery(undefined, "release", [word(1)]);
   expect(consumeDiscovery(packet, question(7))).toEqual(packet);
   expect(remainingDiscovery()).toEqual([]);
+});
+
+it("mixes discovery and reinforcement even while old mistakes are due in Endless", () => {
+  const words = ["book", "apple", "river", "music", "brave", "train"].map(
+    (wordId, index) => ({
+      wordId,
+      wordVersion: 1,
+      word: {
+        spelling: wordId,
+        meanings: [
+          {
+            id: "sense",
+            text: `Nghĩa ${index}`,
+            example: `This is ${wordId}.`,
+          },
+        ],
+      },
+    }),
+  );
+  const bands = new Map(
+    words.map((word, index) => [
+      survivalV4SenseKey({ wordId: word.wordId, senseId: "sense" }),
+      (["REVIEW", "NEW", "REINFORCE"] as SurvivalV4VocabularyBand[])[index % 3],
+    ]),
+  );
+  const misses = [
+    {
+      wordId: "book",
+      senseId: "sense",
+      kind: "MEANING" as const,
+      eligibleAfter: 0,
+    },
+  ];
+  const counts = new Set<string>();
+  for (let index = 0; index < 50; index++) {
+    const seed = `mix-${index}`;
+    const result = nextSurvivalV4Question(
+      { words, bands },
+      seed,
+      5,
+      0,
+      [],
+      misses,
+      true,
+    );
+    const expected = survivalV4VocabularyBands(seed, 5)[0];
+    expect(bands.get(survivalV4SenseKey(result))).toBe(expected);
+    counts.add(expected);
+  }
+  expect(counts.size).toBe(3);
 });

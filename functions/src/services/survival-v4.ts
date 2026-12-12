@@ -212,6 +212,7 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
           run.wins,
           run.recent,
           run.misses,
+          run.mode === "ENDLESS",
         );
         const turn = issueSurvivalV4Question(chosen, question.id);
         const activeWords = new Set(

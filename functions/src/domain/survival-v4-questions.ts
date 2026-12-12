@@ -136,6 +136,7 @@ export function nextSurvivalV4Question(
   wins: number,
   recent: string[],
   misses: SurvivalV4Miss[] = [],
+  balanced = false,
 ): SurvivalV4Question {
   const { words, synonyms, speech, bands } = vocabulary;
   const sources = new Map<string, SourceWord & { senseId: string }>();
@@ -324,20 +325,43 @@ export function nextSurvivalV4Question(
     };
   }
 
-  for (const miss of misses) {
-    if (sequence < miss.eligibleAfter) continue;
-    const target = byId.get(survivalV4SenseKey(miss));
-    if (!target) continue;
-    for (const kind of attempts) {
-      if (kind === miss.kind) continue;
-      const question = prepare(target, kind, true);
-      if (question) return { ...question, review: true };
+  function reviewQuestion(candidates = bank): SurvivalV4Question | undefined {
+    for (const miss of misses) {
+      if (sequence < miss.eligibleAfter) continue;
+      const target = byId.get(survivalV4SenseKey(miss));
+      if (!target || !candidates.includes(target)) continue;
+      for (const kind of attempts) {
+        if (kind === miss.kind) continue;
+        const question = prepare(target, kind, true);
+        if (question) return { ...question, review: true };
+      }
+      if (sequence >= miss.eligibleAfter + 3) {
+        const question = prepare(target, miss.kind, true);
+        if (question) return { ...question, review: true };
+      }
     }
-    if (sequence >= miss.eligibleAfter + 3) {
-      const question = prepare(target, miss.kind, true);
-      if (question) return { ...question, review: true };
-    }
+    return undefined;
   }
+  if (balanced) {
+    for (const candidates of [fresh, repeated]) {
+      for (const band of bandOrder) {
+        if (band === "REVIEW") {
+          const review = reviewQuestion(candidates);
+          if (review) return review;
+        }
+        for (const kind of attempts) {
+          for (const word of candidates) {
+            if ((bands?.get(word.id) ?? "NEW") !== band) continue;
+            const question = prepare(word, kind);
+            if (question) return question;
+          }
+        }
+      }
+    }
+    return fail("EMPTY_SOURCE", "Chưa có câu hỏi phù hợp với lịch sử học.");
+  }
+  const review = reviewQuestion();
+  if (review) return review;
   for (const candidates of [fresh, repeated]) {
     const ordered = bandOrder.flatMap((band) =>
       candidates.filter((word) => (bands?.get(word.id) ?? "NEW") === band),
