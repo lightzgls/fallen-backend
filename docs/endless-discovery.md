@@ -8,7 +8,7 @@ Mỗi ván có một gói tối đa 30 nghĩa tại `users/{uid}/survivalV4Runs/
 
 Android chuẩn bị gói khi vào ván và kiểm tra bổ sung sau mỗi 5 câu. Chỉ lần chuẩn bị đầu tiên cần xong trước khi mở điều khiển; các lượt sau chạy nền. Câu hỏi đã phát hành luôn nằm trong trạng thái ván và không bị đổi bởi tải bổ sung, retry hoặc tiếp tục ván.
 
-Nguồn câu hỏi vẫn kết hợp lịch sử và gói gợi ý theo các nhóm cần ôn/mới/củng cố với trọng số 50/30/20, cùng quy tắc hỏi lại từ sai và tránh ba từ vừa hỏi. Đây là ưu tiên lựa chọn khi dữ liệu cho phép, không phải hạn ngạch cứng. Chọn một từ mới trong câu hỏi không lưu từ vào kho và không ghi nhận là đã thuộc; chỉ ghi nhận lượt trả lời như trước. Người chơi chủ động lưu qua bảng Từ vừa gặp.
+Nguồn câu hỏi vẫn kết hợp lịch sử và gói gợi ý theo các nhóm cần ôn/mới/củng cố với trọng số 50/30/20, cùng quy tắc hỏi lại từ sai và tránh ba từ vừa hỏi. Đây là ưu tiên lựa chọn khi dữ liệu cho phép, không phải hạn ngạch cứng. Riêng Vô tận, chọn nhóm trước khi chọn dạng câu hỏi; từ sai đến hạn chỉ được ưu tiên trong nhóm ôn tập, giúp nhóm từ mới không bị hàng đợi từ sai lấn hết. Chọn một từ mới trong câu hỏi không lưu từ vào kho và không ghi nhận là đã thuộc; chỉ ghi nhận lượt trả lời như trước. Người chơi chủ động lưu qua bảng Từ vừa gặp.
 
 Nếu ML lỗi, giữ gói đã có và tiếp tục dùng nguồn lịch sử. Chờ 30 giây trước khi thử truy xuất lại; nếu không còn ứng viên phù hợp thì chờ 60 giây. Không tự tạo từ hoặc quan hệ đồng nghĩa để bù thiếu dữ liệu.
 
