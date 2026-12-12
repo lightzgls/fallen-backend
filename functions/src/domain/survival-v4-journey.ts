@@ -8,6 +8,8 @@ import {
 } from "./survival-v4-combat.js";
 import {
   gradeSurvivalV4Question,
+  recordKind,
+  type QuestionBag,
   survivalV4SenseKey,
   type SurvivalV4Explanation,
   type SurvivalV4Miss,
@@ -124,6 +126,7 @@ export interface SurvivalV4Run {
   answers: number;
   correct: number;
   recent: string[];
+  questionBag?: QuestionBag;
   lookupWordIds?: string[];
   lookupPageCount?: number;
   misses?: SurvivalV4Miss[];
@@ -499,7 +502,8 @@ export function answerSurvivalV4Run(
     encounterTurns: run.encounterTurns + 1,
     answers: run.answers + 1,
     correct: run.correct + Number(correct),
-    recent: [question.wordId, ...run.recent].slice(0, 3),
+    recent: [question.wordId, ...run.recent].slice(0, 5),
+    questionBag: recordKind(run.questionBag, question.kind, run.wins),
     misses,
     rewardedMemories: rewardMemory
       ? [...rewardedMemories, key]

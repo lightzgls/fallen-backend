@@ -1,4 +1,6 @@
+import { hash } from "../../shared/values.js";
 import {
+  FieldPath,
   Timestamp,
   type DocumentReference,
   type Transaction,
@@ -21,7 +23,10 @@ import type {
   SurvivalV4VocabularyBand,
   SurvivalV4Question,
 } from "../../domain/survival-v4-questions.js";
-import { survivalV4SenseKey } from "../../domain/survival-v4-questions.js";
+import {
+  questionOrder,
+  survivalV4SenseKey,
+} from "../../domain/survival-v4-questions.js";
 import { dayKey } from "../../shared/clock.js";
 import { fail } from "../../shared/errors.js";
 import { identifier } from "../../shared/validation.js";
@@ -259,6 +264,72 @@ async function practicedWords(
   });
 }
 
+async function addSynonymPairs(
+  tx: Transaction,
+  releaseId: string,
+  words: SourceWord[],
+  cursor: string,
+) {
+  const release = db.doc(`dictionaryReleases/${releaseId}`);
+  const query = release
+    .collection("connections")
+    .orderBy(FieldPath.documentId())
+    .limit(8);
+  const page = await tx.get(query.startAt(cursor));
+  const links = page.empty ? await tx.get(query) : page;
+  const refs = links.docs.flatMap((doc) => {
+    const link = doc.data();
+    if (!link.active || link.type !== "SYNONYM") return [];
+    return [
+      {
+        wordId: link.sourceWordId,
+        wordVersion: link.sourceWordVersion,
+        senseId: link.sourceMeaningId,
+      },
+      {
+        wordId: link.targetWordId,
+        wordVersion: link.targetWordVersion,
+        senseId: link.targetMeaningId,
+      },
+    ];
+  });
+  const entries = await getAll(
+    tx,
+    refs.map((ref) => release.collection("entries").doc(ref.wordId)),
+  );
+  const active = refs.filter(
+    (ref, i) =>
+      entries[i].get("active") === true &&
+      entries[i].get("wordVersion") === ref.wordVersion,
+  );
+  const versions = await getAll(
+    tx,
+    active.map((ref) =>
+      db.doc(`words/${ref.wordId}/versions/${ref.wordVersion}`),
+    ),
+  );
+  for (const [i, { wordId, wordVersion, senseId }] of active.entries()) {
+    const word = versions[i].data();
+    if (
+      word?.wordId !== wordId ||
+      word?.version !== wordVersion ||
+      !word?.meanings?.some((m: { id: string }) => m.id === senseId)
+    )
+      continue;
+    if (
+      !words.some(
+        (w) => w.wordId === wordId && w.entry?.focusMeaningId === senseId,
+      )
+    )
+      words.push({
+        wordId,
+        wordVersion,
+        word,
+        entry: { focusMeaningId: senseId },
+      });
+  }
+}
+
 async function history(
   actor: Actor,
   tx: Transaction,
@@ -267,6 +338,7 @@ async function history(
   misses: SurvivalV4Miss[],
   now: Date,
   discovery?: SurvivalV4Discovery,
+  run?: SurvivalV4Run,
 ): Promise<SurvivalV4Vocabulary> {
   const owner = db.doc(`users/${actor.uid}`);
   const [rated, encountered, duePlans] = await Promise.all([
@@ -373,6 +445,20 @@ async function history(
     };
     if (existing >= 0) words[existing] = source;
     else words.push(source);
+  }
+  if (
+    run &&
+    words.length &&
+    release.connectionCount !== 0 &&
+    questionOrder(run.seed, run.answers, run.wins, run.questionBag)[0] ===
+      "SYNONYM"
+  ) {
+    await addSynonymPairs(
+      tx,
+      release.id,
+      words,
+      hash({ seed: run.seed, sequence: run.answers }),
+    );
   }
   const wordIds = new Set(words.map(({ wordId }) => wordId));
   const [synonyms, speechDocs, dueMemberships] = await Promise.all([
@@ -593,6 +679,7 @@ export const firebaseSurvivalV4Store: SurvivalV4Store = {
               misses,
               now.toDate(),
               discovery?.packet,
+              activeRun,
             );
           },
           consumeDiscovery: (question) => {

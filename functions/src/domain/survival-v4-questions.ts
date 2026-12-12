@@ -72,6 +72,49 @@ export function survivalV4VocabularyBands(
   ).map(({ value }) => value);
 }
 
+export interface QuestionBag {
+  openingWins: number;
+  answered: Kind[];
+  last: Kind;
+}
+
+export function questionOrder(
+  seed: string,
+  sequence: number,
+  wins: number,
+  bag?: QuestionBag,
+) {
+  const stage = bag?.answered.length ? bag.openingWins : wins;
+  const counts: Record<Kind, number> = {
+    MEANING: stage < 3 ? 3 : stage < 9 ? 2 : 1,
+    WORD: stage < 9 ? 2 : 1,
+    SYNONYM: stage < 3 ? 1 : stage < 9 ? 2 : 3,
+    BLANK: stage < 9 ? 2 : 3,
+    LISTEN: 2,
+    SPELLING: 2,
+  };
+  for (const kind of bag?.answered ?? []) counts[kind]--;
+  return survivalV4QuestionKinds(seed, sequence, stage).sort(
+    (a, b) =>
+      Number(counts[b] > 0) - Number(counts[a] > 0) ||
+      Number(a === bag?.last) - Number(b === bag?.last) ||
+      counts[b] - counts[a],
+  );
+}
+
+export function recordKind(
+  bag: QuestionBag | undefined,
+  kind: Kind,
+  wins: number,
+): QuestionBag {
+  const answered = [...(bag?.answered ?? []), kind];
+  return {
+    openingWins: bag?.answered.length ? bag.openingWins : wins,
+    answered: answered.length === 12 ? [] : answered,
+    last: kind,
+  };
+}
+
 export interface SurvivalV4Vocabulary {
   words: SourceWord[];
   synonyms?: Map<string, string[]>;
@@ -138,6 +181,7 @@ export function nextSurvivalV4Question(
   recent: string[],
   misses: SurvivalV4Miss[] = [],
   balanced = false,
+  order?: Kind[],
 ): SurvivalV4Question {
   const { words, synonyms, speech, bands } = vocabulary;
   const sources = new Map<string, SourceWord & { senseId: string }>();
@@ -324,6 +368,42 @@ export function nextSurvivalV4Question(
       ...(audioText ? { audioText } : {}),
       ...(clue ? { clue } : {}),
     };
+  }
+
+  if (order) {
+    const due = new Map(
+      misses
+        .filter((m) => sequence >= m.eligibleAfter)
+        .map((m) => [survivalV4SenseKey(m), m]),
+    );
+    const rank = (word: SurvivalWord) => {
+      const band = bands?.get(word.id) ?? "NEW";
+      if (!balanced && due.has(word.id)) return -1;
+      return (
+        bandOrder.indexOf(band) * 2 +
+        (due.has(word.id) || vocabulary.discoveryKeys?.has(word.id) ? 0 : 1)
+      );
+    };
+    const candidates = [fresh, repeated].flatMap((group) =>
+      group.sort((a, b) => rank(a) - rank(b)),
+    );
+    for (const kind of order) {
+      for (const word of candidates) {
+        const miss = due.get(word.id);
+        if (miss?.kind === kind) continue;
+        const result = prepare(word, kind, !!miss);
+        if (result) return miss ? { ...result, review: true } : result;
+      }
+      for (const word of candidates) {
+        const miss = due.get(word.id);
+        if (!miss) continue;
+        const result = prepare(word, kind);
+        if (result)
+          return sequence >= miss.eligibleAfter + 3
+            ? { ...result, review: true }
+            : result;
+      }
+    }
   }
 
   function reviewQuestion(candidates = bank): SurvivalV4Question | undefined {

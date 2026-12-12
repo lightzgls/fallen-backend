@@ -31,6 +31,7 @@ import {
 } from "../domain/survival-v4-journey.js";
 import {
   nextSurvivalV4Question,
+  questionOrder,
   survivalV4SenseKey,
 } from "../domain/survival-v4-questions.js";
 import { advanceActivity } from "../domain/learning-activity.js";
@@ -213,6 +214,7 @@ export function createSurvivalV4Service(store: SurvivalV4Store) {
           run.recent,
           run.misses,
           run.mode === "ENDLESS",
+          questionOrder(run.seed, run.answers, run.wins, run.questionBag),
         );
         const turn = issueSurvivalV4Question(chosen, question.id);
         const activeWords = new Set(

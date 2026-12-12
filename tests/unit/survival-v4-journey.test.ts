@@ -22,6 +22,9 @@ import {
 import {
   gradeSurvivalV4Question,
   nextSurvivalV4Question,
+  questionOrder,
+  recordKind,
+  type QuestionBag,
   survivalV4QuestionKinds,
   survivalV4SenseKey,
   type SurvivalV4VocabularyBand,
@@ -518,6 +521,33 @@ it("can revisit the same spelling format after a longer gap when the bank has on
   ).toMatchObject({ review: true, kind: "SPELLING" });
 });
 
+it("keeps both modes playable without speech or synonym data and resumes the same schedule", () => {
+  for (const endless of [true, false]) {
+    let bag: QuestionBag | undefined;
+    const kinds = new Set<string>();
+    for (let n = 0; n < 12; n++) {
+      const order = questionOrder("offline", n, 0, bag);
+      expect(questionOrder("offline", n, 0, structuredClone(bag))).toEqual(
+        order,
+      );
+      const q = nextSurvivalV4Question(
+        { words: bank },
+        "offline",
+        n,
+        0,
+        [],
+        [],
+        endless,
+        order,
+      );
+      kinds.add(q.kind);
+      bag = recordKind(bag, q.kind, 0);
+    }
+    expect(kinds).toEqual(new Set(["MEANING", "WORD", "SPELLING", "BLANK"]));
+    expect(bag?.answered).toEqual([]);
+  }
+});
+
 it("builds six question kinds with published relationships and playable speech", () => {
   const words = [
     ...bank,
@@ -554,6 +584,46 @@ it("builds six question kinds with published relationships and playable speech",
     ]),
     speech: new Map([["book", "book"]]),
   };
+  for (const endless of [true, false]) {
+    let bag: QuestionBag | undefined;
+    for (const [stage, wins] of [0, 4, 10].entries()) {
+      const counts = {
+        MEANING: 0,
+        WORD: 0,
+        SYNONYM: 0,
+        BLANK: 0,
+        LISTEN: 0,
+        SPELLING: 0,
+      };
+      let recent: string[] = [];
+      for (let n = 0; n < 12; n++) {
+        const seq = 12 * stage + n;
+        const order = questionOrder("fixed", seq, wins + n, bag);
+        const q = nextSurvivalV4Question(
+          vocabulary,
+          "fixed",
+          seq,
+          wins + n,
+          recent,
+          [],
+          endless,
+          order,
+        );
+        expect(q.kind).not.toBe(bag?.last);
+        counts[q.kind]++;
+        recent = [q.wordId, ...recent].slice(0, 5);
+        bag = recordKind(bag, q.kind, wins + n);
+      }
+      expect(Object.values(counts)).toEqual(
+        [
+          [3, 2, 1, 2, 2, 2],
+          [2, 2, 2, 2, 2, 2],
+          [1, 1, 3, 3, 2, 2],
+        ][stage],
+      );
+      expect(bag?.answered).toEqual([]);
+    }
+  }
   const questions = Array.from({ length: 256 }, (_, index) =>
     nextSurvivalV4Question(vocabulary, "fixed", index, 0, []),
   );
