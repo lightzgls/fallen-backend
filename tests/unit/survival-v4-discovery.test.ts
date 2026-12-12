@@ -119,3 +119,31 @@ it("mixes discovery and reinforcement even while old mistakes are due in Endless
   }
   expect(counts.size).toBe(3);
 });
+
+it("prioritizes the packet over unrated lookups without repeating recent words", () => {
+  const words = ["book", "apple", "river", "music", "brave", "train"].map(
+    (wordId, index) => ({
+      wordId,
+      wordVersion: 1,
+      word: {
+        spelling: wordId,
+        meanings: [{ id: "sense", text: `Nghĩa ${index}` }],
+      },
+    }),
+  );
+  const discoveryKeys = new Set([
+    survivalV4SenseKey({ wordId: "train", senseId: "sense" }),
+  ]);
+  const pick = (recent: string[]) =>
+    nextSurvivalV4Question(
+      { words, discoveryKeys },
+      "long-history",
+      0,
+      0,
+      recent,
+      [],
+      true,
+    );
+  expect(pick([]).wordId).toBe("train");
+  expect(pick(["train"]).wordId).not.toBe("train");
+});

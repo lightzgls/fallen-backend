@@ -77,6 +77,7 @@ export interface SurvivalV4Vocabulary {
   synonyms?: Map<string, string[]>;
   speech?: Map<string, string>;
   bands?: ReadonlyMap<string, SurvivalV4VocabularyBand>;
+  discoveryKeys?: ReadonlySet<string>;
 }
 
 export interface SurvivalV4Question {
@@ -349,11 +350,23 @@ export function nextSurvivalV4Question(
           const review = reviewQuestion(candidates);
           if (review) return review;
         }
-        for (const kind of attempts) {
-          for (const word of candidates) {
-            if ((bands?.get(word.id) ?? "NEW") !== band) continue;
-            const question = prepare(word, kind);
-            if (question) return question;
+        const group = candidates.filter(
+          (word) => (bands?.get(word.id) ?? "NEW") === band,
+        );
+        const keys = vocabulary.discoveryKeys;
+        const pools =
+          band === "NEW" && keys?.size
+            ? [
+                group.filter((word) => keys.has(word.id)),
+                group.filter((word) => !keys.has(word.id)),
+              ]
+            : [group];
+        for (const pool of pools) {
+          for (const kind of attempts) {
+            for (const word of pool) {
+              const question = prepare(word, kind);
+              if (question) return question;
+            }
           }
         }
       }

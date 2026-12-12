@@ -430,7 +430,8 @@ async function history(
           : "NEW";
     bands.set(key, band);
   }
-  return { words, synonyms, speech, bands };
+  const discoveryKeys = new Set(pinned.map(survivalV4SenseKey));
+  return { words, synonyms, speech, bands, discoveryKeys };
 }
 
 type RecordedMiss = { miss: SurvivalV4Miss; at: Timestamp };
