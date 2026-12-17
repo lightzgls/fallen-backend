@@ -12,7 +12,7 @@ import faiss
 import numpy as np
 
 from e5_retrieval import BATCH_SIZE, E5Encoder
-from kala_retrieval import DEFAULT_DATASET, DEFAULT_INDEX, DEFAULT_MODEL, ROOT
+from kala_retrieval import DEFAULT_INDEX, DEFAULT_MODEL
 
 LEVELS = ("A1", "A2", "B1")
 TOPIC_WINDOW = 0.025
@@ -20,7 +20,7 @@ MAX_GROUPS = 4
 MIN_GROUP_SUPPORT = 0.45
 GLOSS_RERANK_SIZE = 8
 MEANINGS_PER_LEVEL = 28
-LABEL_PENALTY = {"character_estimate": 0.035, "taxonomy_fallback": 0.035, "lexical_estimate": 0.012}
+TOPIC_REVIEW_PENALTY = 0.06
 
 
 def key(text):
@@ -59,7 +59,7 @@ class Catalogue:
             or metadata.get("limit") is not None
         ):
             raise ValueError("Recommendations require the full KALA FAISS index.")
-        rows = json.loads((ROOT / "kala-topics.json").read_text(encoding="utf-8"))
+        rows = json.loads((DEFAULT_INDEX / "kala-topics.json").read_text(encoding="utf-8"))
         self.descriptions = {topic: f"{title}. {description}" for topic, title, description, *_ in rows}
         self.topic_order = list(self.descriptions)
         self.topic_vectors = self.encoder.encode(list(self.descriptions.values()))
@@ -94,12 +94,12 @@ class Catalogue:
         self.positions = {meaning: position for position, meaning in enumerate(self.ids)}
         self.buckets = {bucket: np.asarray(rows, dtype=np.int64) for bucket, rows in buckets.items()}
         self.label_penalties = np.zeros(len(self.ids), dtype=np.float32)
-        with (DEFAULT_DATASET / "goi-y.jsonl").open(encoding="utf-8") as labels:
+        with (DEFAULT_INDEX / "goi-y.jsonl").open(encoding="utf-8") as labels:
             for position, (meaning_id, line) in enumerate(zip(self.ids, labels, strict=True)):
                 label = json.loads(line)
                 if label["meaningId"] != meaning_id:
                     raise ValueError("KALA labels and FAISS positions disagree.")
-                self.label_penalties[position] = LABEL_PENALTY.get(label["topicSource"], 0.0)
+                self.label_penalties[position] = TOPIC_REVIEW_PENALTY if label.get("topicNeedsReview", False) else 0.0
 
     def describe(self, meaning_ids):
         result = []
