@@ -1,8 +1,8 @@
 # Gợi ý từ trong Vô tận
 
-Vô tận dùng lại `retrieveFullKala`, `readPublishedTopicCatalog` và `getTopicRecommendations` của luồng Chủ đề. E5 + FAISS tìm ứng viên; từ, nghĩa, phiên bản và quan hệ đồng nghĩa vẫn được xác minh từ bản phát hành KALA. Hành trình không gọi phần gợi ý này.
+Vô tận dùng lại truy xuất E5 + FAISS và danh mục KALA đã phát hành của luồng Chủ đề. Backend xếp hạng ở bước nạp từ mới theo cùng quy tắc với Flashcard Android. Hành trình không gọi phần gợi ý này.
 
-`prepareSurvivalV4Vocabulary` nhận `runId`, `interestTopicIds` và `cefrLevel`. Trình độ đã lưu trong hồ sơ backend được ưu tiên. Chủ đề học gần nhất và sở thích hợp lệ được dùng để chọn chủ đề truy xuất; nếu chưa có thì luân phiên danh mục hiện hành. Bộ lọc độ khó dùng chính logic Chủ đề, bao gồm số lượng nhỏ từ thử ở mức liền kề khi đủ điều kiện.
+Lệnh prepareSurvivalV4Vocabulary nhận runId, interestTopicIds, cefrLevel và tối đa 12 lượt tra gần đây trong recentQueries. Trình độ trong hồ sơ backend được ưu tiên. KALA xác minh nghĩa, chủ đề và mức CEFR. Từ vừa tra chỉ được ưu tiên trực tiếp nếu có một nghĩa đủ điều kiện trong nhóm ứng viên. Khi kết quả ôn gần đây cho thấy người học quên nhiều nghĩa qua nhiều ngày, bộ xếp hạng ưu tiên các nghĩa dễ hơn và tạm ngừng chọn từ thử ở mức liền kề.
 
 Mỗi ván có một gói tối đa 30 nghĩa tại `users/{uid}/survivalV4Runs/{runId}/vocabulary/discovery`. Gói chỉ chứa tham chiếu đúng `wordId`, `wordVersion`, `senseId`, thứ tự và những nghĩa đã dùng. Loại những từ đã học, đã gặp hoặc đã có trong gói trước khi thêm ứng viên. Khi còn tối đa 8 nghĩa, tải bổ sung nhưng giữ nguyên các nghĩa chưa dùng cùng phiên bản. Khóa revision của gói ngăn kết quả tải cũ ghi đè gói đã được sử dụng trong lúc truy xuất.
 

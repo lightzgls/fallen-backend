@@ -8,6 +8,20 @@ const pageSize = 30;
 const stack = (uid: string, topicId: string) =>
   db.doc(`users/${uid}/topicStacks/${topicId}`);
 
+export async function collectedTopicMeaningIds(
+  actor: Actor,
+  topicId: string,
+  meaningIds: string[],
+) {
+  if (!meaningIds.length) return new Set<string>();
+  const entries = stack(actor.uid, topicId).collection("meanings");
+  const snapshots = await db.getAll(
+    ...meaningIds.map((id) => entries.doc(id)),
+    { fieldMask: ["position"] },
+  );
+  return new Set(snapshots.filter((doc) => doc.exists).map((doc) => doc.id));
+}
+
 export async function collectTopicWords(
   actor: Actor,
   topicId: string,

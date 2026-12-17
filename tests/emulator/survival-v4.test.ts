@@ -2,7 +2,9 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { survivalV4Handlers } from "../../functions/src/routes/survival-v4.js";
+import { addDays, dayKey } from "../../functions/src/shared/clock.js";
 import { db, hash } from "../../functions/src/shared/core.js";
 import {
   beginSurvivalV4Encounter,
@@ -2937,3 +2939,138 @@ it.skipIf(!callableRoot)(
   },
   60_000,
 );
+
+it.skipIf(!callableRoot)("refills Endless with applicable exact lookups and adapts from topic recall evidence", async () => {
+  await seedV4Fixture();
+  const account = await learner();
+  const actor = { uid: account.uid, contentAdmin: false, authTime: 0 };
+  const owner = db.doc("users/" + account.uid);
+  const release = db.doc("dictionaryReleases/test-release");
+  const start = await request(
+    "startSurvivalV4",
+    {
+      commandId: randomUUID(),
+      mode: "ENDLESS",
+    },
+    account.idToken,
+  );
+  expect(start.error).toBeUndefined();
+  const runId = start.result.id;
+  const packet = owner
+    .collection("survivalV4Runs")
+    .doc(runId)
+    .collection("vocabulary")
+    .doc("discovery");
+  const topicProgress = owner.collection("topicProgress").doc("travel");
+  await Promise.all([
+    db
+      .doc("config/dictionary")
+      .update({ learningCatalogReleaseId: release.id }),
+    release.update({
+      hasLearningCatalog: true,
+      localKalaTopicEdition: "full-test",
+    }),
+    release
+      .collection("localTopicCatalogs")
+      .doc("full-test")
+      .collection("learningTopics")
+      .doc("travel")
+      .set({ title: "Du lịch", position: 0 }),
+    owner.set({ englishLevel: { cefrLevel: "A2" } }, { merge: true }),
+    owner
+      .collection("vocabularyEncounters")
+      .doc("book")
+      .set({ wordId: "book", senseId: "meaning-book" }),
+    owner
+      .collection("topicMeanings")
+      .doc("meaning-reservation")
+      .set({ learnedAt: new Date().toISOString() }),
+  ]);
+  const recommend = vi.fn();
+  const originalFetch = globalThis.fetch;
+  vi.stubEnv("FUNCTIONS_EMULATOR", "true");
+  vi.stubEnv("FALLEN_KALA_RECOMMENDER_PORT", "8786");
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    const address = String(url);
+    if (!address.startsWith("http://127.0.0.1:8786/"))
+      return originalFetch(url, options);
+    const body = JSON.parse(String(options?.body));
+    if (address.endsWith("/recommend")) {
+      recommend(body);
+      return Response.json({
+        indexSize: wordIds.length,
+        support: { travel: 1 },
+        groups: [
+          {
+            topicId: "travel",
+            support: 1,
+            scores: {
+              "meaning-journey": 0.9,
+              "meaning-station": 0.8,
+              "meaning-reservation": 0.7,
+            },
+          },
+        ],
+      });
+    }
+    return Response.json(
+      body.meaningIds.map((meaningId: string) => {
+        const spelling = meaningId.slice("meaning-".length);
+        return {
+          meaningId,
+          spelling,
+          cefr: spelling === "station" ? "A1" : "A2",
+          topicIds: [spelling === "arrival" ? "different-topic" : "travel"],
+        };
+      }),
+    );
+  });
+  try {
+    const input = { runId, interestTopicIds: ["travel"], cefrLevel: "A1" };
+    const recentQueries = ["ticket", "arrival", "book"];
+    const rankedWords = async () => {
+      const data = (await packet.get()).data();
+      return data?.items.map((item: { wordId: string }) => item.wordId);
+    };
+    expect(
+      await survivalV4Handlers.prepareDiscovery(actor, {
+        ...input,
+        recentQueries,
+      }),
+    ).toEqual({ ready: 3 });
+    expect(recommend).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queries: recentQueries }),
+    );
+    expect(await rankedWords()).toEqual(["ticket", "journey", "station"]);
+
+    await packet.delete();
+    const today = dayKey();
+    await topicProgress.set({
+      lastActivityDay: today,
+      reviews: ["first", "second", "third"].map((meaningId, index) => ({
+        meaningId,
+        cefr: "A2",
+        day: addDays(today, -index),
+        remembered: false,
+      })),
+    });
+    expect(
+      await survivalV4Handlers.prepareDiscovery(actor, {
+        ...input,
+        recentQueries,
+      }),
+    ).toEqual({ ready: 3 });
+    expect(await rankedWords()).toEqual(["station", "ticket", "journey"]);
+
+    await packet.delete();
+    expect(await survivalV4Handlers.prepareDiscovery(actor, input)).toEqual({
+      ready: 2,
+    });
+    expect(recommend).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queries: [] }),
+    );
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  }
+});

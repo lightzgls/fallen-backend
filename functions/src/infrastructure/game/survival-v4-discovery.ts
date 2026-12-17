@@ -1,9 +1,7 @@
 import { z } from "zod";
 import type { Actor } from "../../contracts/callable.js";
-import {
-  topicRecommendationSchema,
-  cefrLevelSchema,
-} from "../../contracts/learning/topic-recommendations.js";
+import type { TopicCandidate } from "../../contracts/learning/topic-catalog.js";
+import { cefrLevelSchema } from "../../contracts/learning/topic-recommendations.js";
 import type { SurvivalV4Run } from "../../domain/survival-v4-journey.js";
 import {
   remainingDiscovery,
@@ -14,20 +12,27 @@ import {
   survivalV4SenseKey,
   type SurvivalV4WordRef,
 } from "../../domain/survival-v4-questions.js";
-import { getTopicRecommendations } from "../../services/learning/topic-recommendations.js";
+import { rankNewVocabulary } from "../../domain/new-vocabulary-ranking.js";
+import { normalizeKey } from "../../domain/dictionary/search-key.js";
+import { getOfflineTopicWords } from "../../services/learning/topic-recommendations.js";
+import { dayKey } from "../../shared/clock.js";
+import { hash } from "../../shared/values.js";
 import { fail } from "../../shared/errors.js";
 import { identifier } from "../../shared/validation.js";
 import { assertActive } from "../firebase/access.js";
 import { db } from "../firebase/runtime.js";
 import { readTopicWords } from "../dictionary/topic-words.js";
 import { readPublishedTopicCatalog } from "../learning/published-topic-catalog.js";
+import { readFullKalaCandidates } from "../learning/full-kala-candidates.js";
 import { retrieveFullKala } from "../learning/recent-kala-search.js";
+import { collectedTopicMeaningIds } from "../learning/topic-collection.js";
 import { topicStudyStore } from "../learning/topic-study.js";
 
 export const prepareSurvivalV4DiscoveryInput = z.strictObject({
   runId: identifier,
   interestTopicIds: z.array(identifier).max(30).default([]),
   cefrLevel: cefrLevelSchema.default("A1"),
+  recentQueries: z.array(z.string().trim().min(2).max(100)).max(12).default([]),
 });
 
 export const survivalV4DiscoveryRef = (actor: Actor, runId: string) =>
@@ -73,12 +78,12 @@ export async function prepareSurvivalV4Discovery(
       ]);
     if (!catalog?.fullKala) fail("UNAVAILABLE");
     const topics = await catalog.listTopics();
-    const ids = new Set(topics.map((topic) => topic.id));
+    const byTopic = new Map(topics.map((topic) => [topic.id, topic]));
     const activeTopicId = progress.docs[0]?.id;
-    const favorites = input.interestTopicIds.filter((id) => ids.has(id));
+    const favorites = input.interestTopicIds.filter((id) => byTopic.has(id));
     const preferred = [
       ...new Set([
-        ...(ids.has(activeTopicId) ? [activeTopicId] : []),
+        ...(byTopic.has(activeTopicId) ? [activeTopicId] : []),
         ...favorites,
       ]),
     ];
@@ -106,35 +111,90 @@ export async function prepareSurvivalV4Discovery(
         ...(packet?.items ?? []).map((item) => item.senseId),
       ]),
     ];
-    const ranked = await retrieveFullKala({
-      topicId,
-      activeTopicId: topicId,
-      recentQueries: [],
-      grouped: true,
-      excludeMeaningIds,
+    const [ranked, exactCandidates] = await Promise.all([
+      retrieveFullKala({
+        topicId,
+        activeTopicId: topicId,
+        recentQueries: input.recentQueries,
+        grouped: true,
+        excludeMeaningIds,
+      }),
+      readExactLookupCandidates(
+        catalog.releaseId,
+        input.recentQueries,
+        excludedWords,
+      ),
+    ]);
+    const groups = ranked.groups.flatMap((group) => {
+      const topic = byTopic.get(group.topicId);
+      return topic ? [{ group, topic }] : [];
     });
+    const state = groups.length
+      ? await topicStudyStore.read(
+          actor,
+          [],
+          groups.map(({ topic }) => topic.id),
+        )
+      : undefined;
+    const excludedMeanings = new Set(excludeMeaningIds);
+    const pools = await Promise.all(
+      groups.map(async ({ group, topic }) => {
+        const rankedCandidates = await catalog.readRankedCandidates(
+          Object.keys(group.scores),
+        );
+        const candidates = [
+          ...new Map(
+            [...rankedCandidates, ...exactCandidates].map((item) => [
+              item.meaningId,
+              item,
+            ]),
+          ).values(),
+        ]
+          .filter(
+            (item) =>
+              item.topicIds.includes(group.topicId) &&
+              !excludedWords.has(item.wordId) &&
+              !excludedMeanings.has(item.meaningId),
+          )
+          .sort(
+            (a, b) =>
+              (group.scores[b.meaningId] ?? -Infinity) -
+                (group.scores[a.meaningId] ?? -Infinity) ||
+              a.meaningId.localeCompare(b.meaningId),
+          );
+        const [pack, collected] = await Promise.all([
+          getOfflineTopicWords(group.topicId, cefrLevel, readTopicWords, true, {
+            releaseId: catalog.releaseId,
+            topics: [topic],
+            candidates,
+          }),
+          collectedTopicMeaningIds(
+            actor,
+            group.topicId,
+            candidates.map(({ meaningId }) => meaningId),
+          ),
+        ]);
+        return {
+          items: pack.items,
+          collected,
+          reviews: state?.topics.get(group.topicId)?.reviews ?? [],
+        };
+      }),
+    );
     const incoming: SurvivalV4WordRef[] = [];
-    for (const group of [...ranked.groups, ...ranked.groups, ...ranked.groups]) {
-      const topic = topics.find((item) => item.id === group.topicId);
-      if (!topic) continue;
-      const candidates = (
-        await catalog.readRankedCandidates(Object.keys(group.scores))
-      ).filter((item) => !excludedWords.has(item.wordId));
-      const result = await getTopicRecommendations(
-        topicRecommendationSchema.parse({
-          topicId: topic.id,
-          cefrLevel,
-          interestTopicIds: favorites,
-          excludeMeaningIds,
-        }),
-        readTopicWords,
-        (meaningIds, topicIds) =>
-          topicStudyStore.read(actor, meaningIds, topicIds),
-        undefined,
-        { releaseId: catalog.releaseId, topics: [topic], candidates },
-        new Map(Object.entries(group.scores)),
+    const today = dayKey();
+    const capacity = 30 - ready;
+    for (const pool of [...pools, ...pools, ...pools]) {
+      const items = rankNewVocabulary(
+        pool.items.filter((item) => !excludedWords.has(item.wordId)),
+        pool.collected,
+        input.recentQueries,
+        cefrLevel,
+        pool.reviews,
+        today,
+        Math.min(10, capacity - incoming.length),
       );
-      for (const item of result.items) {
+      for (const item of items) {
         if (excludedWords.has(item.wordId)) continue;
         excludedWords.add(item.wordId);
         incoming.push({
@@ -144,7 +204,7 @@ export async function prepareSurvivalV4Discovery(
           primary: false,
         });
       }
-      if (incoming.length >= 30) break;
+      if (incoming.length >= capacity) break;
     }
     next = refillDiscovery(packet, catalog.releaseId, incoming);
     if (!incoming.length) next.retryAfter = Date.now() + 60_000;
@@ -184,4 +244,49 @@ export async function prepareSurvivalV4Discovery(
     tx.set(ref, next);
     return { ready: remainingDiscovery(next).length };
   });
+}
+
+// Query-conditioned FAISS results omit queried headwords. Resolve them in
+// the same published release, then use the catalog for topic and sense labels.
+async function readExactLookupCandidates(
+  releaseId: string,
+  queries: string[],
+  excludedWords: ReadonlySet<string>,
+): Promise<TopicCandidate[]> {
+  if (!queries.length) return [];
+  const keys = new Set(queries.map(normalizeKey));
+  const matches = await db.getAll(
+    ...[...keys].map((key) =>
+      db.doc("dictionaryReleases/" + releaseId + "/keys/" + hash(key)),
+    ),
+    { fieldMask: ["wordId"] },
+  );
+  const wordIds = [
+    ...new Set(
+      matches.flatMap((match) => {
+        const wordId = match.get("wordId");
+        return typeof wordId === "string" && !excludedWords.has(wordId)
+          ? [wordId]
+          : [];
+      }),
+    ),
+  ];
+  const words = await readTopicWords(releaseId, wordIds);
+  const meaningIds = [...words.values()].flatMap((word) =>
+    typeof word.spelling === "string" &&
+    keys.has(normalizeKey(word.spelling)) &&
+    Array.isArray(word.meanings)
+      ? (word.meanings as { id: string }[]).map(({ id }) => id)
+      : [],
+  );
+  const candidates: TopicCandidate[] = [];
+  for (let start = 0; start < meaningIds.length; start += 200) {
+    candidates.push(
+      ...(await readFullKalaCandidates(
+        releaseId,
+        meaningIds.slice(start, start + 200),
+      )),
+    );
+  }
+  return candidates;
 }
