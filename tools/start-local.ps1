@@ -239,7 +239,14 @@ try {
           Write-Host "Emulator UI: http://127.0.0.1:$($firebaseConfig.emulators.ui.port)"
         }
         if ($Mobile) {
-          & $mobileScript -ConnectOnly -Serial $Serial
+          $previousBackendRoot = $env:FALLEN_LOCAL_BACKEND_ROOT
+          try {
+            $env:FALLEN_LOCAL_BACKEND_ROOT = $repoRoot
+            & $mobileScript -ConnectOnly -Serial $Serial
+          }
+          finally {
+            $env:FALLEN_LOCAL_BACKEND_ROOT = $previousBackendRoot
+          }
         }
       }
       elseif ($startup.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) {

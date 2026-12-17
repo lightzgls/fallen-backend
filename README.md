@@ -17,9 +17,16 @@ Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng b
 
 Để chạy bộ từ điển KALA v2 và model E5 + FAISS trên máy mới, xem [hướng dẫn setup](tools/personalization/data/kala-tu-dien-day-du-v2/README.md#setup-trên-máy-mới).
 
-## Setup toàn bộ fallEN trên Windows / Ubuntu
+## Setup fallen-backend trên Windows / Ubuntu
 
-Sau khi clone nhánh `beta`, chạy lệnh sau từ thư mục gốc của repo với Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể. Trên Ubuntu 24.04, cài gói `python3.12-venv` nếu Python chưa tạo được môi trường ảo.
+Clone nhánh `beta` và mở thư mục backend.
+
+```text
+git clone --branch beta https://github.com/lightzgls/fallen-backend.git
+cd fallen-backend
+```
+
+Cần Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit. Thiết lập `JAVA_HOME` nếu cần chọn JDK cụ thể. Trên Ubuntu 24.04, cài gói `python3.12-venv` nếu Python chưa tạo được môi trường ảo.
 
 ```powershell
 # Windows (PowerShell)
@@ -35,7 +42,7 @@ Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS c�
 
 Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` (Windows) hoặc `-- --kala-venv <đường-dẫn>` (Ubuntu) nếu muốn dùng môi trường Python riêng.
 
-Để mở cả Android debug, đặt repo `fallen-mobile` cạnh `fallEN`, bật emulator hoặc kết nối thiết bị đã bật USB debugging, rồi chạy `npm.cmd run setup:all -- -Mobile` (Windows) hoặc `npm run setup:all -- --mobile` (Ubuntu). Có thể thêm `-Serial` / `--serial <id>` để chọn thiết bị.
+Để mở cả Android debug, clone repo [fallen-mobile](https://github.com/lightzgls/fallen-mobile/tree/beta) nhánh `beta` cạnh `fallen-backend`, cài Android SDK Platform 37 và bật emulator hoặc kết nối thiết bị đã bật USB debugging. Từ `fallen-backend`, chạy `npm.cmd run setup:all -- -Mobile` (Windows) hoặc `npm run setup:all -- --mobile` (Ubuntu). Có thể thêm `-Serial` / `--serial <id>` để chọn thiết bị.
 
 Setup nạp 18 chủ đề và mở dịch vụ E5 + FAISS trên `127.0.0.1:8786`. Android lưu tối đa 50 lượt tra cứu hoàn tất gần nhất trên thiết bị, riêng theo tài khoản. E5 + FAISS dùng toàn bộ index 254.019 nghĩa KALA để tìm ứng viên từ nhãn chủ đề và mô tả, rồi lọc theo trình độ A1–B1. Nghĩa khớp nhiều nhóm và chủ đề của buổi học gần nhất được cộng điểm. Màn Hôm nay phân bổ tối đa 10 thẻ giữa tối đa ba nhóm nổi bật. Luồng chọn thẻ loại nghĩa đã học, đã nhớ hoặc đã gặp và dùng kết quả ôn để điều chỉnh độ khó. Khi thiếu lịch sử, model dùng mô tả chủ đề đang học hoặc chủ đề đã chọn. Android có thể mở lại gói đã tải nếu dịch vụ gợi ý tạm thời chưa sẵn sàng.
 
