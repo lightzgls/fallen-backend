@@ -5,7 +5,7 @@ import { learningCatalogSchema } from "../../functions/src/contracts/learning/to
 
 export async function loadKalaTopics() {
   const source = await readFile(
-    new URL("../personalization/kala-topics.json", import.meta.url),
+    new URL("../../.local/kala-topics-v3/kala-topics.json", import.meta.url),
     "utf8",
   );
   const topics = (JSON.parse(source) as [string, string][]).map(

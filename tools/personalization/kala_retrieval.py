@@ -6,7 +6,7 @@ from hashlib import file_digest
 from itertools import batched, islice
 import json
 from pathlib import Path
-from shutil import copyfileobj
+from shutil import copyfile, copyfileobj
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
@@ -21,13 +21,13 @@ ROOT = Path(__file__).resolve().parent
 LOCAL = ROOT.parents[1] / ".local"
 DEFAULT_DATASET = ROOT / "data" / "kala-tu-dien-day-du-v2"
 DEFAULT_MODEL = LOCAL / "models" / f"multilingual-e5-base-{MODEL_REVISION}"
-DEFAULT_INDEX = LOCAL / "kala-e5-index-v2"
+DEFAULT_INDEX = LOCAL / "kala-topics-v3"
 INDEX_URL = (
     "https://github.com/lightzgls/fallen-backend/releases/download/"
-    "kala-faiss-v2/kala-e5-index-v2.zip"
+    "kala-topics-v3/kala-topics-v3.zip"
 )
-INDEX_SHA256 = "066fb6918b7307a77e6ea6d0112d59020aab767ab6a3e6923273e14ec8b1626f"
-INDEX_FILES = ("index.json", "meanings.faiss", "senses.sqlite")
+INDEX_SHA256 = "3083bdd87e77e11f4235d7d129bb361662681b82e6a3c3fbe52d936b8ced9bf7"
+INDEX_FILES = ("index.json", "meanings.faiss", "senses.sqlite", "goi-y.jsonl", "kala-topics.json")
 MODEL = {"id": MODEL_ID, "revision": MODEL_REVISION}
 MODEL_FILES = {
     "config.json": "9dab198f24c8c0879e481cf7822005d5ecbceedbacb390ffafa594e28d31bac4",
@@ -73,14 +73,14 @@ def download(args):
     print(args.model_path.resolve())
 
 
-def full_index_metadata(dataset):
+def full_index_metadata(dataset, labels):
     report = json.loads((dataset / "bao-cao.json").read_text(encoding="utf-8"))
     return {
         "schemaVersion": 1,
         "model": MODEL,
         "sourceSha256": {
-            filename: sha256(dataset / filename)
-            for filename in ("manifest.review.json", "goi-y.jsonl")
+            "manifest.review.json": sha256(dataset / "manifest.review.json"),
+            "goi-y.jsonl": sha256(labels),
         },
         "dictionaryReleaseId": report["dictionaryReleaseId"],
         "meaningCount": report["meanings"],
@@ -98,19 +98,18 @@ def verify_installed_index(index_dir, dataset):
     if missing:
         raise ValueError(f"Missing FAISS files in {index_dir}: {', '.join(missing)}. Choose a new --index-dir.")
     metadata = json.loads((index_dir / "index.json").read_text(encoding="utf-8"))
-    check_index_metadata(metadata, full_index_metadata(dataset))
+    check_index_metadata(metadata, full_index_metadata(dataset, index_dir / "goi-y.jsonl"))
 
 
 def download_index(args):
     destination = args.index_dir.resolve()
     if destination.exists():
         raise ValueError(f"Index directory already exists: {destination}. Use it or choose a new --index-dir.")
-    expected = full_index_metadata(args.dataset)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(prefix=".kala-index-download-", dir=destination.parent) as temporary:
         folder = Path(temporary)
-        archive_path = folder / "kala-e5-index-v2.zip"
+        archive_path = folder / "kala-topics-v3.zip"
         print("Downloading the prebuilt KALA FAISS index...", file=sys.stderr, flush=True)
         with urlopen(INDEX_URL, timeout=120) as response, archive_path.open("wb") as stream:
             copyfileobj(response, stream, length=1024 * 1024)
@@ -123,8 +122,8 @@ def download_index(args):
             if len(names) != len(INDEX_FILES) or set(names) != set(INDEX_FILES):
                 raise ValueError("Unexpected files in the FAISS archive")
             metadata = json.loads(archive.read("index.json"))
-            check_index_metadata(metadata, expected)
             archive.extractall(staged)
+        verify_installed_index(staged, args.dataset)
         staged.rename(destination)
 
     print(json.dumps({"indexDir": str(destination), "meaningCount": metadata["meaningCount"], "model": MODEL}))
@@ -151,7 +150,7 @@ def joined_senses(manifest, labels_path):
             }
 
 
-def verify_dataset(dataset):
+def verify_dataset(dataset, labels=None):
     expected_files = (
         "manifest.review.json", "goi-y.jsonl", "bao-cao.json",
         "conversion-report.json", "supplemental.jsonl", "rejected.jsonl",
@@ -167,7 +166,7 @@ def verify_dataset(dataset):
         raise ValueError("KALA manifest does not match its dataset report")
 
     seen = set()
-    with closing(joined_senses(manifest, dataset / "goi-y.jsonl")) as senses:
+    with closing(joined_senses(manifest, labels or dataset / "goi-y.jsonl")) as senses:
         for sense in senses:
             meaning_id = sense["meaningId"]
             if meaning_id in seen or not sense["topicIds"] or not sense["cefr"]:
@@ -190,7 +189,7 @@ def verify(args):
 
 
 def verify_all(args):
-    stats = verify_dataset(args.dataset)
+    stats = verify_dataset(args.dataset, args.index_dir / "goi-y.jsonl")
     check_model(args.model_path)
     verify_installed_index(args.index_dir, args.dataset)
     print(
@@ -243,6 +242,9 @@ def build(args):
             raise ValueError("The dataset has no meanings to index")
         if source_hashes != {path.name: sha256(path) for path in source_paths}:
             raise ValueError("The dataset changed during the build. Run build again against a stable copy.")
+        copyfile(labels_path, staged / labels_path.name)
+        topics = args.dataset / "kala-topics.json"
+        copyfile(topics if topics.is_file() else ROOT / topics.name, staged / topics.name)
         faiss.write_index(index, str(staged / "meanings.faiss"))
         metadata = {
             "schemaVersion": 1,

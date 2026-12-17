@@ -65,8 +65,11 @@ def main():
 
     index = (args.index_dir or kala.DEFAULT_INDEX).resolve()
     try:
-        print("[1/5] Checking the KALA dataset", flush=True)
-        stats = kala.verify_dataset(kala.DEFAULT_DATASET)
+        print("[1/5] Checking or downloading KALA v3 data and index", flush=True)
+        if not index.exists():
+            kala.download_index(argparse.Namespace(index_dir=index, dataset=kala.DEFAULT_DATASET))
+        kala.verify_installed_index(index, kala.DEFAULT_DATASET)
+        stats = kala.verify_dataset(kala.DEFAULT_DATASET, index / "goi-y.jsonl")
         print(f"Verified {stats['wordCount']:,} words and {stats['meaningCount']:,} meanings.", flush=True)
 
         environment = args.venv.resolve()
@@ -79,11 +82,7 @@ def main():
         subprocess.run([*retrieval, "download"], check=True)
 
         print("[4/5] Checking or downloading the FAISS index", flush=True)
-        if index.exists():
-            kala.verify_installed_index(index, kala.DEFAULT_DATASET)
-            print(f"Using the existing compatible index at {index}.", flush=True)
-        else:
-            subprocess.run([*retrieval, "download-index", "--index-dir", index], check=True)
+        print(f"Using the verified KALA index at {index}.", flush=True)
 
         print("[5/5] Running a sample search", flush=True)
         subprocess.run([*retrieval, "search", SAMPLE_QUERY, "--index-dir", index, "--top-k", "5", "--device", "cpu"], check=True)
