@@ -82,6 +82,7 @@ try {
     runId: run.id,
     interestTopicIds: ["travel"],
     cefrLevel: "A1" as const,
+    recentQueries: [],
   };
   const prepared = await request("prepareSurvivalV4Vocabulary", input);
   assert(
