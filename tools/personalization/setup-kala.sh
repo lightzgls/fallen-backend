@@ -5,7 +5,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
 
 venv_dir=""
-index_dir="$repo_root/.local/kala-e5-index-v2"
+index_dir="$repo_root/.local/kala-topics-v3"
 force_index=false
 verify_only=false
 
@@ -13,8 +13,8 @@ usage() {
   cat <<'EOF'
 Usage: setup-kala.sh [options]
   --venv <path>         Python 3.12 virtualenv directory (default: .local/kala-venv)
-  --index-dir <path>    FAISS index directory (default: .local/kala-e5-index-v2)
-  --force-index         Back up the existing index directory and re-download kala-faiss-v2
+  --index-dir <path>    FAISS index directory (default: .local/kala-topics-v3)
+  --force-index         Back up the existing index directory and re-download kala-topics-v3
   --verify-only         Verify KALA dataset, E5 model, FAISS index, and sample search without reinstalling
   -h, --help            Show this help message
 EOF
