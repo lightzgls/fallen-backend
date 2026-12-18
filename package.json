@@ -17,6 +17,7 @@
     "seed": "tsx tools/seed.ts",
     "dictionary:convert-kala": "python tools/dictionary/kala/convert.py",
     "dictionary:check-local": "tsx tools/dictionary/check-local.ts",
+    "kala:sqlite": "node tools/dictionary/build-published-sqlite.mjs",
     "kala:setup": "bash tools/personalization/setup-kala.sh",
     "kala:verify": "bash tools/personalization/setup-kala.sh --verify-only",
     "kala:search": "./.local/kala-venv/bin/python -X utf8 -B tools/personalization/kala_retrieval.py search",
