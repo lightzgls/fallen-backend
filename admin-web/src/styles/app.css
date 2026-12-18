@@ -575,9 +575,6 @@ td .icon-button {
 .status-not_found {
   color: var(--error);
 }
-.quota-field {
-  max-width: 550px;
-}
 .toggle-row {
   display: flex;
   justify-content: space-between;
@@ -902,9 +899,6 @@ dd {
   .modal {
     padding: 20px;
     max-height: 95vh;
-  }
-  .quota-field {
-    max-width: 100%;
   }
   .draft-picker {
     align-items: stretch;

@@ -55,8 +55,6 @@ function contentTransaction(tx: Transaction): ContentTransaction {
       stage(`contentImports/${batch}/rows/${id}`, data, mode),
     stageAsset: (id, data, mode) => stage(`imageAssets/${id}`, data, mode),
     stageSpeech: (word, speech) => stage(`words/${word}`, { speech }, "patch"),
-    stageTopic: (id, data) => stage(`aiScenarios/${id}`, data, "replace"),
-    stageLimit: (data) => stage("config/ai", data, "replace"),
     stageCommand: (uid, id, data, mode, remove) =>
       stage(`users/${uid}/commands/${id}`, data, mode, remove),
   };

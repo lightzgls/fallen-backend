@@ -9,7 +9,7 @@ The backend uses Firebase Callable Functions with explicit internal layers. The 
 - `controllers/<feature>.ts`: typed input validation and dispatch. Use `controller(schema, operation, guard?)`; schemas live in cohesive `contracts/<feature>/` modules and services import their inferred input types only. A controller factory receives operations; it does not construct Firebase stores.
 - `services/<feature>/`: business decisions and use-case coordination, with typed inputs and consumer-specific store contracts under `contracts/<feature>/`. Factories/functions accept their stores explicitly. Services have no Firebase imports, SDK document/query/transaction calls, or transport exceptions. Composition is done in route modules.
 - `domain/`: pure calculations, state transitions and business value types. No Firebase or infrastructure dependencies.
-- `infrastructure/<feature>/`: Firebase/Auth/Storage/Tasks/AI I/O, queries, cursor encoding requiring provider types, and transaction adapters implementing the feature store contracts. A store must not absorb the former service's business decisions into one renamed operation.
+- `infrastructure/<feature>/`: Firebase/Auth/Storage/Tasks I/O, queries, cursor encoding requiring provider types, and transaction adapters implementing the feature store contracts. A store must not absorb the former service's business decisions into one renamed operation.
 
 New store contracts use plain records and `Date`. `infrastructure/firebase/records.ts` converts Firestore Timestamp at adapter boundaries; stored values remain Timestamp and Callable JSON timestamps remain ISO strings. New record decoders validate stored data. Rich immutable lexical documents retain the existing legacy `Data` type alias; it is a type-only compatibility dependency, with no Firebase runtime initialization in service/domain code. New feature models describe their consumed fields. Ports are feature/operation-specific rather than a generic CRUD framework.
 
@@ -17,7 +17,7 @@ New store contracts use plain records and `Date`. `infrastructure/firebase/recor
 
 ## Transaction invariants
 
-The store executes the transaction and supplies a focused, operation-specific read/write context to the service callback. All reads and validations must precede staged writes. ACTIVE gate, receipt/hash replay, versions and state changes stay under the same transaction, with receipt replay preceding stale-version validation. No network/AI/Storage work is introduced into retried callbacks. Background workers retain leases, permanent/transient error classification and resume checkpoints.
+The store executes the transaction and supplies a focused, operation-specific read/write context to the service callback. All reads and validations must precede staged writes. ACTIVE gate, receipt/hash replay, versions and state changes stay under the same transaction, with receipt replay preceding stale-version validation. No network/Storage work is introduced into retried callbacks. Background workers retain leases, permanent/transient error classification and resume checkpoints.
 
 ## Admin example: createDeck
 
@@ -38,6 +38,6 @@ The store executes the transaction and supplies a focused, operation-specific re
 
 ## Background work and tests
 
-`handlers/jobs.ts` owns trigger/Task/Scheduler adapters. Route composition exposes the prepared game/import/publication/deletion/cleanup workers used by these triggers; only the intended six job exports appear in `index.ts`. Business checkpoint, lease, state and cleanup eligibility decisions remain in services. Gemini, image decoding and Storage access remain outside retriable transactions; chat reply/context text never enters durable metadata or receipts.
+`handlers/jobs.ts` owns trigger/Task/Scheduler adapters. Route composition exposes the prepared game/import/publication/deletion/cleanup workers used by these triggers; only the intended six job exports appear in `index.ts`. Business checkpoint, lease, state and cleanup eligibility decisions remain in services. Image decoding and Storage access remain outside retriable transactions.
 
 Unit tests inject focused stores to exercise business decisions without initializing Firebase. Controller/middleware tests check strict input validation, guard precedence and public error mapping. Emulator tests call the composed controllers with real Firebase stores, while browser tests invoke the actual Callable adapter. See [validation](validation.md) and the [independent review record](../tests/review-record.md).

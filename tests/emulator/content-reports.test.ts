@@ -52,8 +52,13 @@ describe("admin authorization and atomic immutable publication", () => {
     expect(
       await businessCode(
         content(
-          "saveLimit",
-          { maxSessionsPerDay: 10, expectedVersion: 1, commandId: "forbidden" },
+          "saveSpeech",
+          {
+            wordId: "book",
+            listenAllowed: true,
+            expectedVersion: 0,
+            commandId: "forbidden",
+          },
           learner,
         ),
       ),

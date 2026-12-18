@@ -60,21 +60,6 @@ test("admin creates, selects pinned words, publishes and reads persisted content
     "Đang công khai",
   );
   await page
-    .getByRole("link", { name: "Hạn mức phiên AI", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Hạn mức phiên AI", exact: true }),
-  ).toBeVisible();
-  await page.getByLabel(/Số phiên tối đa \/ người học \/ ngày/).fill("4");
-  await page.getByRole("button", { name: /Lưu hạn mức/ }).click();
-  await expect(
-    page.getByText("Đã lưu thành công.", { exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByLabel(/Số phiên tối đa \/ người học \/ ngày/),
-  ).toHaveValue("4");
-  await page
     .getByRole("link", { name: "Báo lỗi học liệu", exact: true })
     .click();
   await expect(

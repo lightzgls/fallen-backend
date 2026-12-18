@@ -18,11 +18,11 @@ describe("uncertain admin command recovery", () => {
   it("retains the same ID and full expected-version payload after readback", () => {
     const pending = {
       uid: "admin-a",
-      name: "saveLimit",
+      name: "saveSpeech",
       commandId: "stable-command",
       input: {
         commandId: "stable-command",
-        maxSessionsPerDay: 3,
+        listenAllowed: true,
         expectedVersion: 7,
       },
     };
@@ -35,7 +35,7 @@ describe("uncertain admin command recovery", () => {
     for (const uid of ["admin-a", "admin-b"])
       recordCommand({
         uid,
-        name: "saveLimit",
+        name: "saveSpeech",
         commandId: uid,
         input: { commandId: uid },
       });
@@ -49,7 +49,7 @@ describe("uncertain admin command recovery", () => {
       "fallen-admin-command:admin-a",
       JSON.stringify({
         uid: "admin-a",
-        name: "saveLimit",
+        name: "saveSpeech",
         commandId: "one",
         input: { commandId: "two" },
       }),

@@ -9,8 +9,6 @@ const mutationNames = new Set([
   "resolveImportRow",
   "beginContentUpload",
   "saveSpeech",
-  "saveTopic",
-  "saveLimit",
   "updateReportStatus",
 ]);
 export interface PendingCommand {

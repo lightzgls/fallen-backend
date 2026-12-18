@@ -8,14 +8,12 @@ import type {
   ExactKey,
   ImportInputRow,
   ImportRowRecord,
-  LimitRecord,
   RecordData,
   ReleaseEntry,
   ReleaseRecord,
   RevisionRecord,
   SetWordRecord,
   SpeechRecord,
-  TopicRecord,
 } from "./records.js";
 export type WriteMode = "create" | "replace" | "patch";
 export interface ContentReader {
@@ -44,9 +42,6 @@ export interface ContentReader {
   exactKey(releaseId: string, key: string): Promise<ExactKey | undefined>;
   wordVersion(wordId: string, version: number): Promise<Data>;
   speech(wordId: string): Promise<SpeechRecord | undefined>;
-  topic(id: string): Promise<TopicRecord | undefined>;
-  topics(): Promise<TopicRecord[]>;
-  limit(): Promise<LimitRecord | undefined>;
 }
 export interface ContentTransaction extends ContentReader {
   stageDeck(
@@ -79,8 +74,6 @@ export interface ContentTransaction extends ContentReader {
   ): void;
   stageAsset(id: string, data: RecordData, mode: WriteMode): void;
   stageSpeech(wordId: string, speech: SpeechRecord): void;
-  stageTopic(id: string, data: RecordData): void;
-  stageLimit(data: LimitRecord): void;
   stageCommand(
     uid: string,
     id: string,

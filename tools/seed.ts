@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
-import { db, hash, type Data } from "../functions/src/shared/core.js";
+import { db, hash } from "../functions/src/shared/core.js";
 import { seedSurvivalDeck } from "./survival-demo.js";
 import {
   manifestSchema,
@@ -125,20 +125,6 @@ if (
         focusMeaningId: word.meanings[0].id,
       },
     );
-  const topic: Data = {
-    id: "station",
-    name: "Ở nhà ga",
-    context: "A traveler is buying a train ticket.",
-    learnerRole: "Traveler",
-    aiRole: "Station staff",
-    goal: "Ask for a ticket and platform.",
-    openingLine: "Hello! Where would you like to travel?",
-    guide: "Use simple English and encourage the reference vocabulary.",
-    active: true,
-    version: 1,
-  };
-  batch.set(db.doc("aiScenarios/station"), topic);
-  batch.set(db.doc("config/ai"), { maxSessionsPerDay: 3, version: 1 });
   await batch.commit();
 }
 if (process.env.SEED_SURVIVAL === "true") await seedSurvivalDeck(manifest);
