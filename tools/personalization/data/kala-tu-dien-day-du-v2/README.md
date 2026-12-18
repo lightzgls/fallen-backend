@@ -153,3 +153,11 @@ Khi cập nhật bộ từ điển, dùng `build` với `--dataset` trỏ tới 
 ```
 
 Lượt build KALA v2 báo `meaningCount: 254019`. Riêng vector chiếm khoảng 744 MiB. Quá trình mã hóa toàn bộ trên CPU có thể mất nhiều thời gian. Lệnh tự dùng CUDA khi PyTorch nhận GPU. Có thể hạ `--batch-size` nếu thiếu RAM.
+
+## Từ liên quan cho màn chi tiết từ
+
+`related.review.json` chứa đồng nghĩa và trái nghĩa (section 3) cùng họ từ (section 4) của mỗi mục từ KALA, nhóm theo từ loại. Khác với `connections.review.json`, tệp này giữ cả từ nhiều nghĩa và quan hệ một chiều vì chỉ dùng để hiển thị, không dùng để chấm điểm. Mọi từ trong tệp đều là một mục từ KALA. App Android đưa dữ liệu này vào từ điển đóng sẵn bằng `tools/build-offline.ps1`.
+
+```powershell
+py -3.12 -B tools/dictionary/kala/export_related.py --input .local/kala-source/dictionary-full.sqlite --output .local/kala-related.review.json
+```
