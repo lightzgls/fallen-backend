@@ -106,13 +106,9 @@ async function request(name: string, data: object, token?: string) {
   return response.json();
 }
 
-async function seedRun(
-  run: SurvivalV4Run,
-  credentials?: { email: string; password: string },
-  ratedWordIds = wordIds.slice(0, 4),
-) {
+async function seedRun(run: SurvivalV4Run, ratedWordIds = wordIds.slice(0, 4)) {
   await seedV4Fixture();
-  const user = await learner(credentials);
+  const user = await learner();
   const owner = `users/${user.uid}`;
   const ref = db.doc(`${owner}/survivalV4Runs/${run.id}`);
   const seed = db.batch();
@@ -313,7 +309,9 @@ it.skipIf(!callableRoot)(
     };
     const owner = db.doc(`users/${localId}`);
     const history = owner.collection("vocabularyEncounters");
-    const sample = JSON.parse(await readFile("tools/dictionary/sample-dictionary.json", "utf8"));
+    const sample = JSON.parse(
+      await readFile("tools/dictionary/sample-dictionary.json", "utf8"),
+    );
     const seededCount = sample.words.length;
     expect((await history.get()).size).toBe(seededCount);
     expect((await owner.collection("wordProgress").get()).empty).toBe(true);
@@ -371,7 +369,7 @@ it.skipIf(!callableRoot)(
       draft: null,
     });
     const distractors = wordIds.slice(0, 3);
-    const { ref, invoke, write } = await seedRun(run, undefined, distractors);
+    const { ref, invoke, write } = await seedRun(run, distractors);
     const synonyms = [
       ["intelligent", "thông minh"],
       ["clever", "lanh lợi"],
@@ -456,7 +454,7 @@ it.skipIf(!callableRoot)(
       ...newSurvivalV4Run("flashcard-source", seedForKind("SPELLING", 0, 0)),
       draft: null,
     });
-    const { ref, invoke, write, failure } = await seedRun(run, undefined, []);
+    const { ref, invoke, write, failure } = await seedRun(run, []);
     const owner = ref.parent.parent!;
     const deckWord = db.doc(
       "systemDecks/test-deck/revisions/revision-one/words/book",
@@ -532,7 +530,7 @@ it.skipIf(!callableRoot)(
       ...newSurvivalV4Run("legacy-source", seedForKind("SPELLING", 0, 0)),
       draft: null,
     });
-    const { ref, invoke, write, failure } = await seedRun(run, undefined, []);
+    const { ref, invoke, write, failure } = await seedRun(run, []);
     const owner = ref.parent.parent!;
     const deck = db.doc("systemDecks/test-deck/revisions/revision-one");
     const release = db.doc("dictionaryReleases/test-release");
@@ -627,11 +625,7 @@ it.skipIf(!callableRoot)(
       ...newSurvivalV4Run("encounter-history", "seed"),
       draft: null,
     });
-    const { ref, invoke, write, failure } = await seedRun(
-      initial,
-      undefined,
-      [],
-    );
+    const { ref, invoke, write, failure } = await seedRun(initial, []);
     const owner = ref.parent.parent!;
     const encounters = owner.collection("vocabularyEncounters");
     const skill = { ...write(initial.version, "first-guard"), action: "GUARD" };
@@ -704,7 +698,7 @@ it.skipIf(!callableRoot)(
       draft: null,
       heroHp: 3,
     });
-    const { ref, invoke, write } = await seedRun(run, undefined, []);
+    const { ref, invoke, write } = await seedRun(run, []);
     const owner = ref.parent.parent!;
     const lookup = owner.collection("survivalV4Progress").doc("lookup");
     const ids = wordIds.slice(0, 4);
@@ -846,7 +840,6 @@ it.skipIf(!callableRoot)(
         ),
         question,
       },
-      undefined,
       [],
     );
     const legacyPage = ref.collection("survivalV4LookupPages").doc("0");
@@ -885,7 +878,7 @@ it.skipIf(!callableRoot)(
       ...newSurvivalV4Run("large-source", seedForKind("MEANING", 0, 0)),
       draft: null,
     });
-    const { ref, invoke, write } = await seedRun(run, undefined, []);
+    const { ref, invoke, write } = await seedRun(run, []);
     const lookup = ref.parent
       .parent!.collection("survivalV4Progress")
       .doc("lookup");
@@ -966,26 +959,40 @@ it.skipIf(!callableRoot)(
   180_000,
 );
 
-it.skipIf(!callableRoot)("restarts only the current version of an active run", async () => {
-  await resetV4Fixture();
-  const user = await learner();
-  const invoke = (name: string, data: object) => request(name, data, user.idToken);
-  const started = (await invoke("startSurvivalV4", { commandId: "restarter-first" })).result;
-  const retry = { commandId: "restarter-next", runId: started.id, expectedVersion: started.version };
-  const stale = await invoke("startSurvivalV4", {
-    ...retry, commandId: "restarter-stale", expectedVersion: started.version + 1,
-  });
-  expect(stale.error?.details?.code).toBe("CONFLICT");
-  const next = (await invoke("startSurvivalV4", retry)).result;
-  expect(next.id).not.toBe(started.id);
-  expect(next.wins).toBe(0);
-  expect((await invoke("startSurvivalV4", retry)).result).toEqual(next);
-  expect((await invoke("getSurvivalV4", {})).result).toEqual({ run: next });
-  const updateOld = await invoke("chooseSurvivalV4Upgrade", {
-    ...retry, commandId: "restarter-old-upgrade", upgradeId: started.draft.options[0].id,
-  });
-  expect(updateOld.error?.details?.code).toBe("CONFLICT");
-});
+it.skipIf(!callableRoot)(
+  "restarts only the current version of an active run",
+  async () => {
+    await resetV4Fixture();
+    const user = await learner();
+    const invoke = (name: string, data: object) =>
+      request(name, data, user.idToken);
+    const started = (
+      await invoke("startSurvivalV4", { commandId: "restarter-first" })
+    ).result;
+    const retry = {
+      commandId: "restarter-next",
+      runId: started.id,
+      expectedVersion: started.version,
+    };
+    const stale = await invoke("startSurvivalV4", {
+      ...retry,
+      commandId: "restarter-stale",
+      expectedVersion: started.version + 1,
+    });
+    expect(stale.error?.details?.code).toBe("CONFLICT");
+    const next = (await invoke("startSurvivalV4", retry)).result;
+    expect(next.id).not.toBe(started.id);
+    expect(next.wins).toBe(0);
+    expect((await invoke("startSurvivalV4", retry)).result).toEqual(next);
+    expect((await invoke("getSurvivalV4", {})).result).toEqual({ run: next });
+    const updateOld = await invoke("chooseSurvivalV4Upgrade", {
+      ...retry,
+      commandId: "restarter-old-upgrade",
+      upgradeId: started.draft.options[0].id,
+    });
+    expect(updateOld.error?.details?.code).toBe("CONFLICT");
+  },
+);
 
 it.skipIf(!callableRoot)(
   "authenticates, restores, grades and commits one answer under a racing retry",
@@ -1302,7 +1309,7 @@ it.skipIf(!callableRoot)(
       draft: null,
     });
     const ids = wordIds.slice(0, 5);
-    const { ref, invoke, write } = await seedRun(initial, undefined, ids);
+    const { ref, invoke, write } = await seedRun(initial, ids);
     const batch = db.batch();
     batch.update(db.doc("words/book/versions/1"), { phonetic: "/bʊk/" });
     batch.update(db.doc("words/journey/versions/1"), { phonetic: "[bʊk]" });
@@ -1788,7 +1795,7 @@ it.skipIf(!callableRoot)(
       ...newSurvivalV4Run("sense-band", seed),
       draft: null,
     });
-    const { ref, invoke, write } = await seedRun(run, undefined, []);
+    const { ref, invoke, write } = await seedRun(run, []);
     const owner = ref.parent.parent!;
     const encounters = owner.collection("vocabularyEncounters");
     const batch = db.batch();
@@ -2866,137 +2873,140 @@ it.skipIf(!callableRoot)(
   60_000,
 );
 
-it.skipIf(!callableRoot)("refills Endless with applicable exact lookups and adapts from topic recall evidence", async () => {
-  await seedV4Fixture();
-  const account = await learner();
-  const actor = { uid: account.uid, contentAdmin: false, authTime: 0 };
-  const owner = db.doc("users/" + account.uid);
-  const release = db.doc("dictionaryReleases/test-release");
-  const start = await request(
-    "startSurvivalV4",
-    {
-      commandId: randomUUID(),
-      mode: "ENDLESS",
-    },
-    account.idToken,
-  );
-  expect(start.error).toBeUndefined();
-  const runId = start.result.id;
-  const packet = owner
-    .collection("survivalV4Runs")
-    .doc(runId)
-    .collection("vocabulary")
-    .doc("discovery");
-  const topicProgress = owner.collection("topicProgress").doc("travel");
-  await Promise.all([
-    db
-      .doc("config/dictionary")
-      .update({ learningCatalogReleaseId: release.id }),
-    release.update({
-      hasLearningCatalog: true,
-      localKalaTopicEdition: "full-test",
-    }),
-    release
-      .collection("localTopicCatalogs")
-      .doc("full-test")
-      .collection("learningTopics")
-      .doc("travel")
-      .set({ title: "Du lịch", position: 0 }),
-    owner.set({ englishLevel: { cefrLevel: "A2" } }, { merge: true }),
-    owner
-      .collection("vocabularyEncounters")
-      .doc("book")
-      .set({ wordId: "book", senseId: "meaning-book" }),
-    owner
-      .collection("topicMeanings")
-      .doc("meaning-reservation")
-      .set({ learnedAt: new Date().toISOString() }),
-  ]);
-  const recommend = vi.fn();
-  const originalFetch = globalThis.fetch;
-  vi.stubEnv("FUNCTIONS_EMULATOR", "true");
-  vi.stubEnv("FALLEN_KALA_RECOMMENDER_PORT", "8786");
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
-    const address = String(url);
-    if (!address.startsWith("http://127.0.0.1:8786/"))
-      return originalFetch(url, options);
-    const body = JSON.parse(String(options?.body));
-    if (address.endsWith("/recommend")) {
-      recommend(body);
-      return Response.json({
-        indexSize: wordIds.length,
-        support: { travel: 1 },
-        groups: [
-          {
-            topicId: "travel",
-            support: 1,
-            scores: {
-              "meaning-journey": 0.9,
-              "meaning-station": 0.8,
-              "meaning-reservation": 0.7,
+it.skipIf(!callableRoot)(
+  "refills Endless with applicable exact lookups and adapts from topic recall evidence",
+  async () => {
+    await seedV4Fixture();
+    const account = await learner();
+    const actor = { uid: account.uid, contentAdmin: false, authTime: 0 };
+    const owner = db.doc("users/" + account.uid);
+    const release = db.doc("dictionaryReleases/test-release");
+    const start = await request(
+      "startSurvivalV4",
+      {
+        commandId: randomUUID(),
+        mode: "ENDLESS",
+      },
+      account.idToken,
+    );
+    expect(start.error).toBeUndefined();
+    const runId = start.result.id;
+    const packet = owner
+      .collection("survivalV4Runs")
+      .doc(runId)
+      .collection("vocabulary")
+      .doc("discovery");
+    const topicProgress = owner.collection("topicProgress").doc("travel");
+    await Promise.all([
+      db
+        .doc("config/dictionary")
+        .update({ learningCatalogReleaseId: release.id }),
+      release.update({
+        hasLearningCatalog: true,
+        localKalaTopicEdition: "full-test",
+      }),
+      release
+        .collection("localTopicCatalogs")
+        .doc("full-test")
+        .collection("learningTopics")
+        .doc("travel")
+        .set({ title: "Du lịch", position: 0 }),
+      owner.set({ englishLevel: { cefrLevel: "A2" } }, { merge: true }),
+      owner
+        .collection("vocabularyEncounters")
+        .doc("book")
+        .set({ wordId: "book", senseId: "meaning-book" }),
+      owner
+        .collection("topicMeanings")
+        .doc("meaning-reservation")
+        .set({ learnedAt: new Date().toISOString() }),
+    ]);
+    const recommend = vi.fn();
+    const originalFetch = globalThis.fetch;
+    vi.stubEnv("FUNCTIONS_EMULATOR", "true");
+    vi.stubEnv("FALLEN_KALA_RECOMMENDER_PORT", "8786");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+      const address = String(url);
+      if (!address.startsWith("http://127.0.0.1:8786/"))
+        return originalFetch(url, options);
+      const body = JSON.parse(String(options?.body));
+      if (address.endsWith("/recommend")) {
+        recommend(body);
+        return Response.json({
+          indexSize: wordIds.length,
+          support: { travel: 1 },
+          groups: [
+            {
+              topicId: "travel",
+              support: 1,
+              scores: {
+                "meaning-journey": 0.9,
+                "meaning-station": 0.8,
+                "meaning-reservation": 0.7,
+              },
             },
-          },
-        ],
-      });
-    }
-    return Response.json(
-      body.meaningIds.map((meaningId: string) => {
-        const spelling = meaningId.slice("meaning-".length);
-        return {
+          ],
+        });
+      }
+      return Response.json(
+        body.meaningIds.map((meaningId: string) => {
+          const spelling = meaningId.slice("meaning-".length);
+          return {
+            meaningId,
+            spelling,
+            cefr: spelling === "station" ? "A1" : "A2",
+            topicIds: [spelling === "arrival" ? "different-topic" : "travel"],
+          };
+        }),
+      );
+    });
+    try {
+      const input = { runId, interestTopicIds: ["travel"], cefrLevel: "A1" };
+      const recentQueries = ["ticket", "arrival", "book"];
+      const rankedWords = async () => {
+        const data = (await packet.get()).data();
+        return data?.items.map((item: { wordId: string }) => item.wordId);
+      };
+      expect(
+        await survivalV4Handlers.prepareDiscovery(actor, {
+          ...input,
+          recentQueries,
+        }),
+      ).toEqual({ ready: 3 });
+      expect(recommend).toHaveBeenLastCalledWith(
+        expect.objectContaining({ queries: recentQueries }),
+      );
+      expect(await rankedWords()).toEqual(["ticket", "journey", "station"]);
+
+      await packet.delete();
+      const today = dayKey();
+      await topicProgress.set({
+        lastActivityDay: today,
+        reviews: ["first", "second", "third"].map((meaningId, index) => ({
           meaningId,
-          spelling,
-          cefr: spelling === "station" ? "A1" : "A2",
-          topicIds: [spelling === "arrival" ? "different-topic" : "travel"],
-        };
-      }),
-    );
-  });
-  try {
-    const input = { runId, interestTopicIds: ["travel"], cefrLevel: "A1" };
-    const recentQueries = ["ticket", "arrival", "book"];
-    const rankedWords = async () => {
-      const data = (await packet.get()).data();
-      return data?.items.map((item: { wordId: string }) => item.wordId);
-    };
-    expect(
-      await survivalV4Handlers.prepareDiscovery(actor, {
-        ...input,
-        recentQueries,
-      }),
-    ).toEqual({ ready: 3 });
-    expect(recommend).toHaveBeenLastCalledWith(
-      expect.objectContaining({ queries: recentQueries }),
-    );
-    expect(await rankedWords()).toEqual(["ticket", "journey", "station"]);
+          cefr: "A2",
+          day: addDays(today, -index),
+          remembered: false,
+        })),
+      });
+      expect(
+        await survivalV4Handlers.prepareDiscovery(actor, {
+          ...input,
+          recentQueries,
+        }),
+      ).toEqual({ ready: 3 });
+      expect(await rankedWords()).toEqual(["station", "ticket", "journey"]);
 
-    await packet.delete();
-    const today = dayKey();
-    await topicProgress.set({
-      lastActivityDay: today,
-      reviews: ["first", "second", "third"].map((meaningId, index) => ({
-        meaningId,
-        cefr: "A2",
-        day: addDays(today, -index),
-        remembered: false,
-      })),
-    });
-    expect(
-      await survivalV4Handlers.prepareDiscovery(actor, {
-        ...input,
-        recentQueries,
-      }),
-    ).toEqual({ ready: 3 });
-    expect(await rankedWords()).toEqual(["station", "ticket", "journey"]);
-
-    await packet.delete();
-    expect(await survivalV4Handlers.prepareDiscovery(actor, input)).toEqual({
-      ready: 2,
-    });
-    expect(recommend).toHaveBeenLastCalledWith(
-      expect.objectContaining({ queries: [] }),
-    );
-  } finally {
-    vi.restoreAllMocks();
-    vi.unstubAllEnvs();
-  }
-});
+      await packet.delete();
+      expect(await survivalV4Handlers.prepareDiscovery(actor, input)).toEqual({
+        ready: 2,
+      });
+      expect(recommend).toHaveBeenLastCalledWith(
+        expect.objectContaining({ queries: [] }),
+      );
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  },
+);
