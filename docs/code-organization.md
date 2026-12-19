@@ -6,20 +6,19 @@ Backend và web admin được chia theo trách nhiệm; tên Callable, payload/
 
 `functions/src/index.ts` chỉ tái xuất các endpoint/job công khai. `routes/` đăng ký Callable theo feature và ghép store, service, controller. `middleware/` chứa guard xác thực/quyền và ánh xạ lỗi; `controllers/` validate request rồi gọi operation typed. Các file `services/*.ts` là factory thuần nhận store contract; operation nằm trong thư mục feature tương ứng:
 
-| Feature              | Trách nhiệm đã tách                                                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `services/content/`  | Draft và truy vấn bộ; kiểm tra/công bố revision; preview/đối chiếu import; tiếp nhận/apply lô; áp dụng một dòng; upload; cấu hình TTS/AI |
-| `services/learning/` | Membership kho; khởi tạo/kết thúc Study; ngữ cảnh đánh giá; đọc và kiểm chứng trạng thái rating; chốt kết quả; thống kê                  |
-| `services/game/`     | Nguồn và PREPARING; chọn câu; khởi tạo lượt; chốt lần trả lời đầu; kết thúc/kết quả                                                      |
-| `services/chat/`     | Bắt đầu; điều phối gửi; ACK; điều phối kết thúc; lấy góp ý tổng kết; dữ liệu context và các truy vấn                                     |
-| `services/reports/`  | Gửi/đổi trạng thái; xác minh học liệu sửa; truy vấn công khai/admin                                                                      |
-| `services/profile/`  | Lệnh hồ sơ; truy vấn; cấp/finalize avatar                                                                                                |
+| Feature              | Trách nhiệm đã tách                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/content/`  | Draft và truy vấn bộ; kiểm tra/công bố revision; preview/đối chiếu import; tiếp nhận/apply lô; áp dụng một dòng; upload; cấu hình TTS |
+| `services/learning/` | Membership kho; khởi tạo/kết thúc Study; ngữ cảnh đánh giá; đọc và kiểm chứng trạng thái rating; chốt kết quả; thống kê               |
+| `services/game/`     | Nguồn và PREPARING; chọn câu; khởi tạo lượt; chốt lần trả lời đầu; kết thúc/kết quả                                                   |
+| `services/reports/`  | Gửi/đổi trạng thái; xác minh học liệu sửa; truy vấn công khai/admin                                                                   |
+| `services/profile/`  | Lệnh hồ sơ; truy vấn; cấp/finalize avatar                                                                                             |
 
 `contracts/` chứa schema request, kiểu record và các port đọc/ghi theo nhu cầu operation. `domain/` chứa quy tắc SRS, chọn/chấm câu, quyền đọc release/revision, giá trị nguồn, so sánh học liệu và chuyển trạng thái. Service/domain không có phụ thuộc runtime vào Firebase hay infrastructure; rich lexical data còn giữ alias kiểu `Data` cũ như ghi trong hướng dẫn lớp backend.
 
-`infrastructure/` thực hiện query, transaction, Auth, Storage, chuẩn hóa ảnh, ký URL và chuyển Timestamp/Date. Quyết định SRS, Game, import/publication, report/FIXED, turn/ENDING, xóa tài khoản và điều kiện GC avatar nằm ở service/domain. Gemini vẫn là một `ChatApi` nhỏ được inject vào điều phối hội thoại; reply/context không được ghi vào metadata bền vững.
+`infrastructure/` thực hiện query, transaction, Auth, Storage, chuẩn hóa ảnh, ký URL và chuyển Timestamp/Date. Quyết định SRS, Game, import/publication, report/FIXED, xóa tài khoản và điều kiện GC avatar nằm ở service/domain.
 
-Adapter chạy transaction và cấp context đọc/ghi theo nghiệp vụ cho callback service. ACTIVE, receipt/hash, kiểm tra version, nguồn kết quả và tổng hợp giữ cùng ranh giới commit; receipt được đọc trước CAS. Gemini và xử lý bytes ảnh vẫn chạy ngoài callback transaction có thể bị Firestore gọi lại.
+Adapter chạy transaction và cấp context đọc/ghi theo nghiệp vụ cho callback service. ACTIVE, receipt/hash, kiểm tra version, nguồn kết quả và tổng hợp giữ cùng ranh giới commit; receipt được đọc trước CAS. Xử lý bytes ảnh vẫn chạy ngoài callback transaction có thể bị Firestore gọi lại.
 
 Pipeline operator trong `tools/dictionary/` tách manifest/schema, kiểm tra nguồn–alias–quan hệ, staging bất biến và transaction đổi public pointer; `publish.ts` điều phối các bước này.
 

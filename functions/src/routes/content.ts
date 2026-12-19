@@ -28,11 +28,6 @@ export const getImport = callable("getImport", contentHandlers.getImport);
 export const listImports = callable("listImports", contentHandlers.listImports);
 export const getSpeech = callable("getSpeech", contentHandlers.getSpeech);
 export const saveSpeech = callable("saveSpeech", contentHandlers.saveSpeech);
-export const getTopic = callable("getTopic", contentHandlers.getTopic);
-export const listTopics = callable("listTopics", contentHandlers.listTopics);
-export const saveTopic = callable("saveTopic", contentHandlers.saveTopic);
-export const getLimit = callable("getLimit", contentHandlers.getLimit);
-export const saveLimit = callable("saveLimit", contentHandlers.saveLimit);
 export const beginContentUpload = callable(
   "beginContentUpload",
   contentHandlers.beginContentUpload,

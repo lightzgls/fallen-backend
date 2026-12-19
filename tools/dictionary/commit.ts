@@ -36,7 +36,17 @@ export async function commitRelease(
       : undefined;
     if (previousRef) await tx.get(previousRef);
     const next = expectedConfigVersion + 1;
-    tx.set(configRef, { activeReleaseId: manifest.releaseId, version: next });
+    tx.set(
+      configRef,
+      {
+        activeReleaseId: manifest.releaseId,
+        version: next,
+        ...(manifest.learningCatalog
+          ? { learningCatalogReleaseId: manifest.releaseId }
+          : {}),
+      },
+      { merge: true },
+    );
     tx.update(releaseRef, {
       state: "PUBLISHED",
       publishedAt: Timestamp.now(),

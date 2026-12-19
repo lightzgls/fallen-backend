@@ -19,11 +19,6 @@ import {
 import {
   getSpeechSchema,
   saveSpeechSchema,
-  getTopicSchema,
-  listTopicsSchema,
-  saveTopicSchema,
-  getLimitSchema,
-  saveLimitSchema,
 } from "../contracts/content/config-inputs.js";
 import {
   beginContentUploadSchema,
@@ -66,11 +61,6 @@ export function createContentControllers(service: ContentService) {
     ),
     getSpeech: controller(getSpeechSchema, service.getSpeech, requireAdmin),
     saveSpeech: controller(saveSpeechSchema, service.saveSpeech, requireAdmin),
-    getTopic: controller(getTopicSchema, service.getTopic, requireAdmin),
-    listTopics: controller(listTopicsSchema, service.listTopics, requireAdmin),
-    saveTopic: controller(saveTopicSchema, service.saveTopic, requireAdmin),
-    getLimit: controller(getLimitSchema, service.getLimit, requireAdmin),
-    saveLimit: controller(saveLimitSchema, service.saveLimit, requireAdmin),
     beginContentUpload: controller(
       beginContentUploadSchema,
       service.beginContentUpload,

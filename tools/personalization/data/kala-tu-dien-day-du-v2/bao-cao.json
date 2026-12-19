@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 2,
+  "dictionaryReleaseId": "kala-9-5-2-review-v1",
+  "source": [
+    {
+      "sourceId": "kala-english-vietnamese",
+      "name": "KALA English-Vietnamese (decoded APK assets)",
+      "version": "9.5.2",
+      "license": "UNVERIFIED: no redistribution license supplied with this conversion.",
+      "redistributionAllowed": false
+    }
+  ],
+  "scope": "KALA English–Vietnamese (av)",
+  "topics": {
+    "food": "Ăn uống",
+    "daily": "Sinh hoạt hằng ngày",
+    "travel": "Du lịch",
+    "camping": "Cắm trại",
+    "family": "Gia đình và bạn bè",
+    "home": "Nhà cửa",
+    "shopping": "Mua sắm",
+    "work": "Công việc",
+    "study": "Học tập",
+    "health": "Sức khỏe",
+    "technology": "Công nghệ và Internet",
+    "sports": "Thể thao và vận động",
+    "leisure": "Giải trí và sở thích",
+    "nature": "Thiên nhiên và môi trường",
+    "transport": "Đường sá và phương tiện",
+    "finance": "Tiền bạc và ngân hàng",
+    "emotions": "Cảm xúc và tính cách",
+    "culture": "Văn hóa và lễ hội"
+  },
+  "words": 111881,
+  "meanings": 254019,
+  "meaningsWithTopics": 254019,
+  "meaningsWithTopicsAndA1B1": 159631,
+  "topicsById": {
+    "finance": 18438,
+    "sports": 8093,
+    "work": 11335,
+    "leisure": 13730,
+    "study": 31569,
+    "nature": 13556,
+    "health": 57952,
+    "daily": 9310,
+    "family": 8183,
+    "emotions": 18322,
+    "home": 4188,
+    "food": 7967,
+    "technology": 8498,
+    "transport": 35810,
+    "culture": 6873,
+    "camping": 3375,
+    "shopping": 7177,
+    "travel": 3061
+  },
+  "cefrCounts": {
+    "A2": 40049,
+    "A1": 31311,
+    "B2": 94388,
+    "B1": 88271
+  },
+  "topicSources": {
+    "lexical_estimate": 178835,
+    "character_estimate": 7620,
+    "lexical_draft": 67248,
+    "e5_pilot": 316
+  },
+  "cefrSources": {
+    "difficulty_estimate": 239679,
+    "englishcue_word_pos": 479,
+    "englishcue_word_estimate": 13827,
+    "e5_sense_reference": 34
+  },
+  "method": "local topic and difficulty estimates; E5 pilot and EnglishCue references preferred"
+}

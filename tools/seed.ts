@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
-import { db, type Data } from "../functions/src/shared/core.js";
+import { db, hash } from "../functions/src/shared/core.js";
+import { seedSurvivalDeck } from "./survival-demo.js";
 import {
   manifestSchema,
   publishDictionaryManifest,
@@ -124,22 +125,51 @@ if (
         focusMeaningId: word.meanings[0].id,
       },
     );
-  const topic: Data = {
-    id: "station",
-    name: "Ở nhà ga",
-    context: "A traveler is buying a train ticket.",
-    learnerRole: "Traveler",
-    aiRole: "Station staff",
-    goal: "Ask for a ticket and platform.",
-    openingLine: "Hello! Where would you like to travel?",
-    guide: "Use simple English and encourage the reference vocabulary.",
-    active: true,
-    version: 1,
-  };
-  batch.set(db.doc("aiScenarios/station"), topic);
-  batch.set(db.doc("config/ai"), { maxSessionsPerDay: 3, version: 1 });
   await batch.commit();
 }
+if (process.env.SEED_SURVIVAL === "true") await seedSurvivalDeck(manifest);
+if (process.env.FALLEN_SEED_KALA === "1") {
+  const { seedLocalKala } = await import("./dictionary/seed-local-kala.js");
+  await seedLocalKala();
+}
+if (process.env.SEED_SURVIVAL_V4 === "true") {
+  const history = db.collection("users/demo-learner/vocabularyEncounters");
+  const encounteredAt = Timestamp.now();
+  const senses = manifest.words.map((word) => ({
+    wordId: word.wordId,
+    senseId: word.meanings[0].id,
+  }));
+  const releaseId = (await db.doc("config/dictionary").get()).get(
+    "activeReleaseId",
+  );
+  const synonyms = await db
+    .collection(`dictionaryReleases/${releaseId}/connections`)
+    .where("type", "==", "SYNONYM")
+    .where("active", "==", true)
+    .limit(6)
+    .get();
+  for (const connection of synonyms.docs) {
+    const link = connection.data();
+    senses.push(
+      { wordId: link.sourceWordId, senseId: link.sourceMeaningId },
+      { wordId: link.targetWordId, senseId: link.targetMeaningId },
+    );
+  }
+  const unique = new Map(senses.map((sense) => [hash(sense), sense]));
+  const entries = [...unique].map(([id, sense]) => {
+    return {
+      ref: history.doc(id),
+      data: { ...sense, encounteredAt, encounterCount: 1, sources: ["DEMO"] },
+    };
+  });
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.getAll(...entries.map(({ ref }) => ref));
+    for (const [index, entry] of entries.entries()) {
+      if (!existing[index].exists) tx.create(entry.ref, entry.data);
+    }
+  });
+}
+await db.terminate();
 console.log(
   `Seed ready. Admin: ${adminEmail}; learner: ${learnerEmail}. Password is SEED_PASSWORD or the documented local-only default.`,
 );

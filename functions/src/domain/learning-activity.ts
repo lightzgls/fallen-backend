@@ -10,7 +10,7 @@ export function advanceActivity(
   now: Date,
   previousDay: LearningDay | undefined,
   previousSummary: Summary | undefined,
-  mode: "FLASHCARD" | "SRS" | "MATCH_MEANINGS" | "LISTEN_AND_TYPE",
+  mode: "FLASHCARD" | "SRS" | "MATCH_MEANINGS" | "LISTEN_AND_TYPE" | "SURVIVAL",
   count: number,
   newlyRemembered = 0,
   gameBest?: number,
@@ -38,12 +38,13 @@ export function advanceActivity(
         SRS: "srsCount",
         MATCH_MEANINGS: "matchCount",
         LISTEN_AND_TYPE: "listenCount",
+        SURVIVAL: "survivalCount",
       } as const
     )[mode];
     nextDay = {
       ...day,
       totalCount: day.totalCount + count,
-      [field]: day[field] + count,
+      [field]: (day[field] ?? 0) + count,
     };
     const last = summary.lastStudyDayKey;
     nextSummary.streakAtLastStudyDay =
@@ -54,7 +55,10 @@ export function advanceActivity(
           : 1;
     nextSummary.lastStudyDayKey = today;
   }
-  if (gameBest !== undefined) {
+  if (
+    gameBest !== undefined &&
+    (mode === "MATCH_MEANINGS" || mode === "LISTEN_AND_TYPE")
+  ) {
     const field = mode === "MATCH_MEANINGS" ? "matchBest" : "listenBest";
     nextSummary[field] = Math.max(summary[field], gameBest);
   }

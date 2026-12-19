@@ -3,8 +3,6 @@ import { DraftEditor } from "../features/content/DraftEditor";
 import { Catalog } from "../features/dictionary/Catalog";
 import { Imports } from "../features/imports/Imports";
 import { SpeechPage } from "../features/config/SpeechPage";
-import { Limit } from "../features/config/Limit";
-import { Topics } from "../features/config/Topics";
 import { Reports } from "../features/reports/Reports";
 export function FeatureRoute({
   path,
@@ -32,10 +30,6 @@ export function FeatureRoute({
           onDirty={onDirty}
         />
       );
-    case "topics":
-      return <Topics onDirty={onDirty} />;
-    case "limit":
-      return <Limit onDirty={onDirty} />;
     case "reports":
       return (
         <Reports

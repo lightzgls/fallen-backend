@@ -1,4 +1,8 @@
-export { getPublicDeckSource, getPublicImageAsset, importGuestProgress } from "./routes/guest.js";
+export {
+  getPublicDeckSource,
+  getPublicImageAsset,
+  importGuestProgress,
+} from "./routes/guest.js";
 /** Firebase discovers only public endpoints and jobs re-exported here. */
 export {
   ensureProfile,
@@ -25,6 +29,7 @@ export {
   getSavedWords,
   getSavedWordCount,
   syncVocabulary,
+  syncLearnerData,
   getDueWords,
   getStudySource,
   getStudyPlace,
@@ -42,12 +47,49 @@ export {
   getRecentSets,
 } from "./routes/learning.js";
 export {
+  getLearningTopics,
+  getLearningTopicRecommendations,
+  getTopicCollection,
+  getOfflineTopicPack,
+  syncOfflineTopic,
+  recordTopicStudy,
+} from "./routes/topic-recommendations.js";
+export {
+  getEnglishLevelAssessment,
+  estimateEnglishLevel,
+  saveEnglishLevel,
+} from "./routes/english-level.js";
+export {
   startGame,
   createRound,
   saveRound,
   endGame,
   getEligibleGameSource,
 } from "./routes/game.js";
+export {
+  getEligibleSurvivalSource,
+  startSurvival,
+  continueSurvival,
+  getSurvival,
+  getLatestSurvival,
+  answerSurvival,
+  stopSurvival,
+  useSurvivalLeaf,
+} from "./routes/survival.js";
+export {
+  startSurvivalV4,
+  getSurvivalV4,
+  getSurvivalV4Summary,
+  getSurvivalV4Vocabulary,
+  prepareSurvivalV4Vocabulary,
+  beginSurvivalV4Encounter,
+  chooseSurvivalV4Upgrade,
+  rerollSurvivalV4Draft,
+  chooseSurvivalV4Rest,
+  chooseSurvivalV4Action,
+  answerSurvivalV4,
+  fallbackSurvivalV4Listening,
+} from "./routes/survival-v4.js";
 export {
   createDeck,
   openDraft,
@@ -66,11 +108,6 @@ export {
   getImageAsset,
   getSpeech,
   saveSpeech,
-  listTopics,
-  getTopic,
-  saveTopic,
-  getLimit,
-  saveLimit,
 } from "./routes/content.js";
 export {
   submitReport,
@@ -82,16 +119,6 @@ export {
   updateReportStatus,
   closeReport,
 } from "./routes/reports.js";
-export {
-  getChatWords,
-  getTopics,
-  startChat,
-  sendMessage,
-  acknowledgeTurn,
-  endChat,
-  getChatHistory,
-  getChatSummary,
-} from "./routes/chat.js";
 export { getCommandStatus } from "./routes/commands.js";
 export {
   backgroundWorker,

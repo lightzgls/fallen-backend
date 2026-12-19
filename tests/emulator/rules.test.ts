@@ -63,8 +63,8 @@ beforeEach(async () => {
         active: true,
         membershipVersion: 1,
       }),
-      setDoc(doc(database, "users/alice/aiSummaries/chat1"), {
-        completedTurns: 2,
+      setDoc(doc(database, "users/alice/wordProgress/book"), {
+        remembered: true,
       }),
       setDoc(doc(database, "users/alice/commands/command1"), {
         status: "SUCCEEDED",
@@ -84,7 +84,7 @@ beforeEach(async () => {
       setDoc(doc(database, "systemDecks/deck/revisions/draft"), {
         state: "DRAFT",
       }),
-      setDoc(doc(database, "config/ai"), { maxSessionsPerDay: 3, version: 1 }),
+      setDoc(doc(database, "config/dictionary"), { activeReleaseId: "public" }),
     ]);
   });
 });
@@ -97,7 +97,7 @@ describe("Firestore access boundary", () => {
       getDocs(collection(database, "users/alice/personalWords")),
     );
     await assertSucceeds(
-      getDoc(doc(database, "users/alice/aiSummaries/chat1")),
+      getDoc(doc(database, "users/alice/wordProgress/book")),
     );
     await assertFails(getDoc(doc(database, "users/alice/commands/command1")));
     await assertFails(
@@ -118,7 +118,7 @@ describe("Firestore access boundary", () => {
       .firestore();
     await assertFails(getDoc(doc(guest, "users/alice/personalWords/book")));
     await assertFails(getDoc(doc(bob, "users/alice/personalWords/book")));
-    await assertFails(getDoc(doc(admin, "users/alice/aiSummaries/chat1")));
+    await assertFails(getDoc(doc(admin, "users/alice/wordProgress/book")));
     await assertFails(getDoc(doc(admin, "users/alice/commands/command1")));
     await assertFails(getDocs(collection(admin, "users")));
   });
@@ -142,7 +142,6 @@ describe("Firestore access boundary", () => {
       "users/alice/dashboard/summary",
       "users/alice/commands/forged",
       "users/alice/gameSessions/forged",
-      "users/alice/aiDailyUsage/2026-11-04",
     ])
       await assertFails(setDoc(doc(database, path), { forged: true }));
     await assertFails(
@@ -167,7 +166,7 @@ describe("Firestore access boundary", () => {
         "dictionaryReleases/staging",
         "dictionaryReleases/public",
         "systemDecks/deck/revisions/draft",
-        "config/ai",
+        "config/dictionary",
         "contentReports/report1",
         "accountDeletionJobs/job1",
         "accountStates/alice",
@@ -177,7 +176,9 @@ describe("Firestore access boundary", () => {
         setDoc(doc(database, "words/book/versions/99"), { spelling: "forged" }),
       );
       await assertFails(
-        setDoc(doc(database, "config/ai"), { maxSessionsPerDay: 999 }),
+        setDoc(doc(database, "config/dictionary"), {
+          activeReleaseId: "staging",
+        }),
       );
     }
   });

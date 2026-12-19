@@ -110,6 +110,19 @@ describe("immutable game source and server grading", () => {
     expect((await db.collection(userPath("srsSchedules")).get()).empty).toBe(
       true,
     );
+    const encounters = await db
+      .collection(userPath("vocabularyEncounters"))
+      .get();
+    expect(encounters.docs.map((doc) => doc.get("wordId")).sort()).toEqual(
+      questions.map((question) => question.wordId).sort(),
+    );
+    for (const doc of encounters.docs) {
+      expect(doc.data()).toMatchObject({
+        sources: ["GAME"],
+        encounterCount: 1,
+        lastAnswerCorrect: doc.get("wordId") !== questions[0].wordId,
+      });
+    }
     const result = await call("endGame", {
       sessionId: start.game.id,
       expectedGameVersion: first.gameVersion,

@@ -15,7 +15,7 @@ import type {
   ImportReceipt,
   ImportRow,
 } from "./imports";
-import type { Speech, Topic, ChatLimit } from "./config";
+import type { Speech } from "./config";
 import type {
   ReportStatus,
   ReportCategory,
@@ -149,25 +149,6 @@ export interface ApiMap {
       commandId: string;
     };
     output: Speech;
-  };
-  listTopics: { input: Record<string, never>; output: { items: Topic[] } };
-  getTopic: { input: { topicId: string }; output: Topic };
-  saveTopic: {
-    input: Omit<Topic, "id" | "version"> & {
-      topicId?: string;
-      expectedVersion: number;
-      commandId: string;
-    };
-    output: Topic;
-  };
-  getLimit: { input: Record<string, never>; output: ChatLimit };
-  saveLimit: {
-    input: {
-      maxSessionsPerDay: number;
-      expectedVersion: number;
-      commandId: string;
-    };
-    output: ChatLimit;
   };
   listReports: {
     input: {

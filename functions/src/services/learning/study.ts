@@ -47,6 +47,9 @@ export function startStudy(
         wordId: w.wordId,
         wordVersion: w.wordVersion,
         position,
+        ...(typeof w.entry?.focusMeaningId === "string" && {
+          focusMeaningId: w.entry.focusMeaningId,
+        }),
       }));
     const place: Place = {
       source: source.source,

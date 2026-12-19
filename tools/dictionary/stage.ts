@@ -16,6 +16,10 @@ export async function stageRelease(
   contentHash: string,
   releaseRef: DocumentReference,
   previous: Data | undefined,
+  writeWords?: (
+    ref: DocumentReference,
+    manifest: DictionaryManifest,
+  ) => Promise<void>,
 ): Promise<void> {
   const { words, keys, connections } = validated;
   if (!previous)
@@ -27,59 +31,63 @@ export async function stageRelease(
       createdAt: Timestamp.now(),
     });
   if (!previous || previous.state === "STAGING") {
-    for (const word of manifest.words) {
-      await db.runTransaction(async (tx) => {
-        const release = requireDoc(await tx.get(releaseRef));
-        if (release.state !== "STAGING") fail("CONFLICT");
-        const ref = db.doc(`words/${word.wordId}/versions/${word.version}`),
-          old = await tx.get(ref),
-          operational = db.doc(`words/${word.wordId}`),
-          current = await tx.get(operational);
-        const { active: _active, listenAllowed: _listen, ...lexical } = word;
-        const newContent = {
-          ...lexical,
-          searchKey: normalizeKey(word.spelling),
-        };
-        if (old.exists && hash(old.data()) !== hash(newContent))
-          fail("IMMUTABLE_WORD_VERSION");
-        const aliasRefs = [
-          ...new Set([word.spelling, ...word.otherSpellings].map(normalizeKey)),
-        ].map((key) => ({ key, ref: db.doc(`wordKeys/${hash(key)}`) }));
-        const aliases = await tx.getAll(...aliasRefs.map((item) => item.ref));
-        for (const alias of aliases)
-          if (alias.exists && alias.data()!.wordId !== word.wordId)
-            fail("CANONICAL_ID_CONFLICT");
-        if (!old.exists) tx.create(ref, newContent);
-        if (!current.exists)
-          tx.create(operational, {
-            speech: {
-              provider: "ANDROID_TTS",
-              text: word.spelling,
-              listenAllowed: word.listenAllowed,
-              version: 1,
-            },
-          });
-        tx.set(releaseRef.collection("entries").doc(word.wordId), {
-          wordId: word.wordId,
-          wordVersion: word.version,
-          active: word.active,
-          spelling: word.spelling,
-          searchKey: normalizeKey(word.spelling),
-        });
-        for (const [index, alias] of aliasRefs.entries()) {
-          if (!aliases[index].exists)
-            tx.create(alias.ref, {
-              normalizedKey: alias.key,
-              wordId: word.wordId,
+    if (writeWords) await writeWords(releaseRef, manifest);
+    else
+      for (const word of manifest.words) {
+        await db.runTransaction(async (tx) => {
+          const release = requireDoc(await tx.get(releaseRef));
+          if (release.state !== "STAGING") fail("CONFLICT");
+          const ref = db.doc(`words/${word.wordId}/versions/${word.version}`),
+            old = await tx.get(ref),
+            operational = db.doc(`words/${word.wordId}`),
+            current = await tx.get(operational);
+          const { active: _active, listenAllowed: _listen, ...lexical } = word;
+          const newContent = {
+            ...lexical,
+            searchKey: normalizeKey(word.spelling),
+          };
+          if (old.exists && hash(old.data()) !== hash(newContent))
+            fail("IMMUTABLE_WORD_VERSION");
+          const aliasRefs = [
+            ...new Set(
+              [word.spelling, ...word.otherSpellings].map(normalizeKey),
+            ),
+          ].map((key) => ({ key, ref: db.doc(`wordKeys/${hash(key)}`) }));
+          const aliases = await tx.getAll(...aliasRefs.map((item) => item.ref));
+          for (const alias of aliases)
+            if (alias.exists && alias.data()!.wordId !== word.wordId)
+              fail("CANONICAL_ID_CONFLICT");
+          if (!old.exists) tx.create(ref, newContent);
+          if (!current.exists)
+            tx.create(operational, {
+              speech: {
+                provider: "ANDROID_TTS",
+                text: word.spelling,
+                listenAllowed: word.listenAllowed,
+                version: 1,
+              },
             });
-          tx.set(releaseRef.collection("keys").doc(hash(alias.key)), {
-            normalizedKey: alias.key,
+          tx.set(releaseRef.collection("entries").doc(word.wordId), {
             wordId: word.wordId,
             wordVersion: word.version,
+            active: word.active,
+            spelling: word.spelling,
+            searchKey: normalizeKey(word.spelling),
           });
-        }
-      });
-    }
+          for (const [index, alias] of aliasRefs.entries()) {
+            if (!aliases[index].exists)
+              tx.create(alias.ref, {
+                normalizedKey: alias.key,
+                wordId: word.wordId,
+              });
+            tx.set(releaseRef.collection("keys").doc(hash(alias.key)), {
+              normalizedKey: alias.key,
+              wordId: word.wordId,
+              wordVersion: word.version,
+            });
+          }
+        });
+      }
     for (const [key, connection] of connections)
       await db.runTransaction(async (tx) => {
         const release = requireDoc(await tx.get(releaseRef));
@@ -91,6 +99,25 @@ export async function stageRelease(
           active: true,
         });
       });
+    const catalog = manifest.learningCatalog;
+    if (catalog) {
+      const writer = db.bulkWriter();
+      const writes = [
+        ...catalog.topics.map((topic, position) =>
+          writer.set(releaseRef.collection("learningTopics").doc(topic.id), {
+            ...topic,
+            position,
+          }),
+        ),
+        ...catalog.candidates.map((candidate) =>
+          writer.set(
+            releaseRef.collection("learningMeanings").doc(candidate.meaningId),
+            candidate,
+          ),
+        ),
+      ];
+      await Promise.all([writer.close(), ...writes]);
+    }
     const indexBytes = JSON.stringify({
       releaseId: manifest.releaseId,
       entries: [...keys].map(([key, value]) => ({ key, ...value })),
@@ -109,12 +136,10 @@ export async function stageRelease(
     );
     const offlineIndexPath = `dictionary/${manifest.releaseId}/offline-index.json`;
     const offlineIndexHash = hash(offlineIndex);
-    await bucket
-      .file(offlineIndexPath)
-      .save(offlineIndex, {
-        contentType: "application/json",
-        resumable: false,
-      });
+    await bucket.file(offlineIndexPath).save(offlineIndex, {
+      contentType: "application/json",
+      resumable: false,
+    });
     const [downloadedOfflineIndex] = await bucket
       .file(offlineIndexPath)
       .download();
@@ -137,6 +162,7 @@ export async function stageRelease(
         fail("MANIFEST_MISMATCH");
       tx.update(releaseRef, {
         state: "READY",
+        ...(catalog ? { hasLearningCatalog: true } : {}),
         entryCount: entries.data().count,
         connectionCount: connectionDocs.data().count,
         searchIndexPath,

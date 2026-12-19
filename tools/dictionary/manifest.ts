@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { identifier } from "../../functions/src/shared/validation.js";
+import { learningCatalogSchema } from "../../functions/src/contracts/learning/topic-catalog.js";
+
 const meaning = z
   .object({
     id: identifier,
@@ -25,22 +27,20 @@ const dictionaryRef = z
   })
   .strict();
 
-export const manifestSchema = z
+const source = z
+  .object({
+    sourceId: identifier,
+    name: z.string().min(1),
+    version: z.string().min(1),
+    license: z.string().min(1),
+    redistributionAllowed: z.boolean(),
+  })
+  .strict();
+
+export const reviewManifestSchema = z
   .object({
     releaseId: identifier,
-    sources: z
-      .array(
-        z
-          .object({
-            sourceId: identifier,
-            name: z.string().min(1),
-            version: z.string().min(1),
-            license: z.string().min(1),
-            redistributionAllowed: z.literal(true),
-          })
-          .strict(),
-      )
-      .min(1),
+    sources: z.array(source).min(1),
     words: z
       .array(
         z
@@ -58,6 +58,7 @@ export const manifestSchema = z
           .strict(),
       )
       .min(1),
+    learningCatalog: learningCatalogSchema.optional(),
     connections: z.array(
       z
         .object({
@@ -75,4 +76,10 @@ export const manifestSchema = z
   })
   .strict();
 
-export type DictionaryManifest = z.infer<typeof manifestSchema>;
+export const manifestSchema = reviewManifestSchema.extend({
+  sources: z
+    .array(source.extend({ redistributionAllowed: z.literal(true) }))
+    .min(1),
+});
+
+export type DictionaryManifest = z.infer<typeof reviewManifestSchema>;

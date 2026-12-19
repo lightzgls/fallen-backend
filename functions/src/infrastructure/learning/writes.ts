@@ -6,6 +6,7 @@ import type {
 } from "../../contracts/learning/store.js";
 import { sourceKey } from "../../domain/values.js";
 import { db } from "../firebase/runtime.js";
+import { recordVocabularyEncounter } from "./vocabulary-encounters.js";
 export function createLearningWrites(
   actor: Actor,
   tx: Transaction,
@@ -43,6 +44,9 @@ export function createLearningWrites(
     },
     createRating: (value) => {
       tx.create(ref("assessmentEvents", value.id), value);
+    },
+    saveFlashcardEncounter: (word) => {
+      recordVocabularyEncounter(actor, tx, word, "FLASHCARD");
     },
     markRated: (sessionId, wordId, eventId) => {
       tx.update(

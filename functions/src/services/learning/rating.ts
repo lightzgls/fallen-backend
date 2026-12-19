@@ -29,6 +29,7 @@ function stageRatingOutcome(
 ) {
   const {
     study,
+    item,
     currentMemory,
     membership,
     previousPlan,
@@ -89,6 +90,12 @@ function stageRatingOutcome(
     ctx.savePlan(plan);
   } else if (study.mode === "SRS") ctx.savePlan(plan!);
   ctx.createRating(rating);
+  if (study.mode === "FLASHCARD" && item.focusMeaningId) {
+    ctx.saveFlashcardEncounter({
+      wordId: item.wordId,
+      senseId: item.focusMeaningId,
+    });
+  }
   ctx.saveMemory(memory);
   ctx.markRated(req.sessionId, req.wordId, req.eventId);
   if (place) {

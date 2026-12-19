@@ -178,19 +178,6 @@ export async function seedData(): Promise<void> {
     createdBy: admin.uid,
     createdAt: timestamp,
   });
-  batch.set(db.doc("aiScenarios/test-scenario"), {
-    id: "test-scenario",
-    name: "At the station",
-    context: "Practice travel vocabulary.",
-    learnerRole: "Traveler",
-    aiRole: "Staff",
-    goal: "Buy a ticket.",
-    openingLine: "How can I help you?",
-    guide: "Keep the language simple.",
-    active: true,
-    version: 1,
-  });
-  batch.set(db.doc("config/ai"), { maxSessionsPerDay: 2, version: 1 });
   await batch.commit();
 }
 

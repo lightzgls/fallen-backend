@@ -8,6 +8,10 @@ import { identifier, parse } from "../shared/validation.js";
 import { fail } from "../shared/errors.js";
 import { wordCommand } from "../contracts/learning/inputs.js";
 import { removeOfflineWord } from "../services/learning/vocabulary.js";
+import {
+  exchangeDeviceState,
+  syncLearnerDataInput,
+} from "../infrastructure/learning/device-state.js";
 import { offlineVocabularyPage } from "../infrastructure/learning/offline-vocabulary.js";
 const learningStore = createFirebaseLearningStore();
 export const learningHandlers = createLearningControllers(
@@ -42,6 +46,15 @@ export async function syncVocabularyRequest(actor: Actor, raw: unknown) {
     });
   return removeOfflineWord(learningStore, actor, command);
 }
+export async function syncLearnerDataRequest(actor: Actor, raw: unknown) {
+  const input = parse(syncLearnerDataInput, raw);
+  if (input.owner !== actor.uid) fail("PERMISSION_DENIED");
+  return exchangeDeviceState(actor, input);
+}
+export const syncLearnerData = callable(
+  "syncLearnerData",
+  syncLearnerDataRequest,
+);
 export const syncVocabulary = callable("syncVocabulary", syncVocabularyRequest);
 export const saveWord = callable("saveWord", learningHandlers.saveWord);
 export const removeWord = callable("removeWord", learningHandlers.removeWord);

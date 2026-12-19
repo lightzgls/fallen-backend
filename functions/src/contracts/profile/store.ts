@@ -1,4 +1,5 @@
 import type { Actor } from "../callable.js";
+import type { EnglishLevel } from "../learning/english-level.js";
 import type { Data } from "../../shared/types.js";
 
 export interface AccountGate {
@@ -13,6 +14,7 @@ export interface UserProfile {
   avatarMode: "DEFAULT" | "PROVIDER" | "CUSTOM";
   profileVersion: number;
   avatarAssetId?: string;
+  englishLevel?: EnglishLevel;
   createdAt: Date;
   updatedAt: Date;
   [field: string]: unknown;

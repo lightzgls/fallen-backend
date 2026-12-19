@@ -3,6 +3,8 @@ import type { Actor } from "../../contracts/callable.js";
 import type { GameContext, GameReader } from "../../contracts/game/store.js";
 import { db } from "../firebase/runtime.js";
 import { createLearningWrites } from "../learning/writes.js";
+import { recordVocabularyEncounter } from "../learning/vocabulary-encounters.js";
+
 export function createGameWrites(
   actor: Actor,
   tx: Transaction,
@@ -52,7 +54,7 @@ export function createGameWrites(
         );
     },
     saveQuestions: (sessionId, roundId, questions) => {
-      for (const q of questions)
+      for (const q of questions) {
         tx.set(
           gameRef(sessionId)
             .collection("rounds")
@@ -61,6 +63,16 @@ export function createGameWrites(
             .doc(q.id),
           q,
         );
+        if (q.firstResult === "CORRECT" || q.firstResult === "INCORRECT") {
+          recordVocabularyEncounter(
+            actor,
+            tx,
+            { wordId: q.wordId, senseId: q.wordCopy.meaningId },
+            "GAME",
+            q.firstResult === "CORRECT",
+          );
+        }
+      }
     },
     saveDay: personal.saveDay,
     saveSummary: personal.saveSummary,
