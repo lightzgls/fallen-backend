@@ -73,15 +73,15 @@ async function seedV4Fixture() {
   await seedData();
 }
 
-async function learner(credentials?: { email: string; password: string }) {
+async function learner() {
   const response = await fetch(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        email: credentials?.email ?? `${randomUUID()}@example.test`,
-        password: credentials?.password ?? randomUUID(),
+        email: `${randomUUID()}@example.test`,
+        password: randomUUID(),
         returnSecureToken: true,
       }),
     },
@@ -696,47 +696,6 @@ it.skipIf(!callableRoot)(
   60_000,
 );
 
-it.skipIf(!callableRoot || !process.env.SURVIVAL_V4_ANDROID_EMAIL)(
-  "prepares the deterministic journey for Android",
-  async () => {
-    const email = process.env.SURVIVAL_V4_ANDROID_EMAIL;
-    const password = process.env.SURVIVAL_V4_ANDROID_PASSWORD;
-    if (!email || !password)
-      throw new Error("Android fixture credentials are required.");
-    const { ref, invoke } = await seedRun(
-      newSurvivalV4Run("android-journey", "seed"),
-      {
-        email,
-        password,
-      },
-    );
-    const examples = {
-      book: "The book is on my desk.",
-      journey: "Their journey across the mountains took a week.",
-      reservation: "I made a reservation for dinner.",
-      available: "A nurse is available until noon.",
-      station: "Meet me at the station before the train leaves.",
-      ticket: "Please show your ticket at the entrance.",
-      arrival: "We were waiting for the arrival of the bus.",
-    };
-    const batch = db.batch();
-    for (const [wordId, example] of Object.entries(examples)) {
-      const ref = db.doc(`words/${wordId}/versions/1`);
-      const meanings = (await ref.get()).get("meanings");
-      batch.update(ref, { meanings: [{ ...meanings[0], example }] });
-    }
-    await batch.commit();
-    await seedJourneySynonym(ref.parent.parent!.path);
-    expect((await invoke("getSurvivalV4", {})).run).toMatchObject({
-      id: "android-journey",
-      status: "CHECKPOINT",
-      wins: 0,
-      draft: { options: expect.any(Array) },
-    });
-  },
-  60_000,
-);
-
 it.skipIf(!callableRoot)(
   "keeps validated lookup distractors across devices and new runs",
   async () => {
@@ -1005,39 +964,6 @@ it.skipIf(!callableRoot)(
     ).toEqual(ids);
   },
   180_000,
-);
-
-it.skipIf(!callableRoot || !process.env.SURVIVAL_V4_COUNTER_EMAIL)(
-  "prepares an Android Guard counterattack benchmark",
-  async () => {
-    const email = process.env.SURVIVAL_V4_COUNTER_EMAIL;
-    const password = process.env.SURVIVAL_V4_COUNTER_PASSWORD;
-    if (!email || !password)
-      throw new Error(
-        "Android counterattack fixture credentials are required.",
-      );
-    const starter = newSurvivalV4Run(
-      "android-counter",
-      seedForKind("MEANING", 0, 0),
-    );
-    const run = beginSurvivalV4Encounter({
-      ...starter,
-      draft: null,
-      upgraded: { C04: 1, C07: 1, R05: 1, E04: 1 },
-      upgradeProgress: { ...starter.upgradeProgress!, counts: { C04: 3 } },
-    });
-    const { invoke, write } = await seedRun(run, { email, password });
-    const pending = await invoke("chooseSurvivalV4Action", {
-      ...write(run.version, "android-counter-guard"),
-      action: "GUARD",
-      canListen: false,
-    });
-    expect(pending).toMatchObject({
-      combat: { intent: "ATTACK", action: "GUARD" },
-      question: { kind: "MEANING" },
-    });
-  },
-  60_000,
 );
 
 it.skipIf(!callableRoot)("restarts only the current version of an active run", async () => {

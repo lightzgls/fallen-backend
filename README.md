@@ -121,28 +121,9 @@ Integration tests xóa dữ liệu emulator trước mỗi ca. Dừng phiên dem
 
 Chạy bộ kiểm thử Callable của Vocabulary Survival V4 bằng `npm run test:survival-v4`.
 
-Để kiểm thử hành trình 12 trận trên Android, mở một Android Emulator dành cho kiểm thử. Dùng `adb devices` để lấy serial rồi chạy từ checkout backend với `ANDROID_HOME` hoặc `adb` trên `PATH`.
-
-```powershell
-npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554
-```
-
-Lệnh build và cài APK debug cùng APK kiểm thử lên emulator đã chọn. Lệnh khởi động Firebase Emulator cho project `demo-fallen`, tạo tài khoản thử và chạy hành trình, khôi phục phiên cùng điều hướng. Dùng checkout Android có phần V4. Bộ kiểm thử đăng nhập và đăng xuất tài khoản thử trên APK debug.
-
-Nếu Android báo APK debug đang cài có chữ ký khác, chọn một emulator sạch để giữ dữ liệu trên emulator hiện tại.
-
-Để đo đòn phản công V4, kết nối và mở khóa máy Android, bật hoạt ảnh hệ thống rồi thay `SERIAL` bằng serial từ `adb devices`.
-
-```powershell
-npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL
-```
-
-Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) để giữ nguyên bản fallEN đang có trên máy. Lệnh chuẩn bị một lượt Đỡ Đòn đúng với hai đòn phản kích, chạy phép đo bằng `FrameMetrics` và in FPS theo vsync, P95 thời gian khung hình cùng số khoảng giữa khung hình kéo dài. Kết quả ghi rõ loại thiết bị. Dùng kết quả từ máy thật để đối chiếu mục tiêu 60 FPS.
 Lệnh build Functions, khởi động Auth, Firestore, Storage và Functions cho
 project `demo-fallen`, rồi kiểm thử cả V4 và các luồng học, game liên quan.
 Firestore dùng cổng riêng `18080` cho bộ kiểm thử này.
-Hai ca chuẩn bị tài khoản dành cho Android được bật khi có biến môi trường
-của bài kiểm thử thiết bị.
 
 Để đo số câu và tỷ lệ thắng của các hướng nâng cấp, chạy mô phỏng trên Combat Engine V4 với nhiều seed. Chế độ trace ghi từng lựa chọn Nâng Cấp, HP ở Điểm Nghỉ và diễn biến từng lượt theo mỗi chiến thuật.
 
