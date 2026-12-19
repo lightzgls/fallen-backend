@@ -29,6 +29,7 @@ export {
   getSavedWords,
   getSavedWordCount,
   syncVocabulary,
+  syncLearnerData,
   getDueWords,
   getStudySource,
   getStudyPlace,
