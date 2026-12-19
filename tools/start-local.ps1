@@ -5,7 +5,8 @@ param(
   [ValidateRange(1, 3600)]
   [int]$StartupTimeoutSeconds = 180,
   [switch]$SetupAll,
-  [string]$KalaVenv
+  [string]$KalaVenv,
+  [switch]$SkipOffline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $adminEnvFile = Join-Path $repoRoot 'admin-web\.env.local'
 $adminEnvExample = Join-Path $repoRoot 'admin-web\.env.example'
 $mobileScript = Join-Path (Split-Path -Parent $repoRoot) 'fallen-mobile\tools\start-firebase-emulator.ps1'
+$offlineScript = Join-Path (Split-Path -Parent $repoRoot) 'fallen-mobile\tools\build-offline.mjs'
+$buildOffline = $SetupAll -and $Mobile -and -not $SkipOffline
 
 function Test-LocalPort {
   param([int]$Port)
@@ -134,6 +137,9 @@ if (-not $npm) {
 if ($Mobile -and -not (Test-Path -LiteralPath $mobileScript -PathType Leaf)) {
   throw "Khong tim thay script Android: $mobileScript"
 }
+if ($buildOffline -and -not (Test-Path -LiteralPath $offlineScript -PathType Leaf)) {
+  throw "Khong tim thay $offlineScript. Hay cap nhat fallen-mobile sang nhanh beta."
+}
 
 $firebaseConfig = Get-Content -LiteralPath (Join-Path $repoRoot 'firebase.json') -Raw | ConvertFrom-Json
 $adminPort = 5173
@@ -242,6 +248,11 @@ try {
           $previousBackendRoot = $env:FALLEN_LOCAL_BACKEND_ROOT
           try {
             $env:FALLEN_LOCAL_BACKEND_ROOT = $repoRoot
+            if ($buildOffline) {
+              Write-Host 'Dang tao kho tu dien cho app Android...' -ForegroundColor Cyan
+              & node.exe $offlineScript --running --python $kalaPython
+              if ($LASTEXITCODE -ne 0) { throw 'Khong tao duoc kho tu dien cho app. Xem log phia tren.' }
+            }
             & $mobileScript -ConnectOnly -Serial $Serial
           }
           finally {

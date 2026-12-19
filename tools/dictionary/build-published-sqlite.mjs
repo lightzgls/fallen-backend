@@ -1,11 +1,14 @@
-// Seed KALA into throwaway emulators, then export the Android published-dictionary SQLite.
-// Usage: npm run kala:sqlite -- <output.sqlite>
+// Export the Android published-dictionary SQLite from KALA seeded into throwaway emulators, or with --running
+// from the emulators that setup:all already has open.
+// Usage: npm run kala:sqlite -- <output.sqlite> [--running]
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
-const output = process.argv[2];
+const args = process.argv.slice(2);
+const running = args.includes("--running");
+const output = args.find((arg) => arg !== "--running");
 if (!output) {
-  console.error("Usage: npm run kala:sqlite -- <output.sqlite>");
+  console.error("Usage: npm run kala:sqlite -- <output.sqlite> [--running]");
   process.exit(1);
 }
 
@@ -29,8 +32,13 @@ function run(command) {
 }
 
 const target = resolve(output).replaceAll("\\", "/");
-run("npm run build -w functions");
-run(
-  "npx firebase emulators:exec --project demo-fallen --only auth,firestore,storage,functions " +
-    `"npx tsx tools/seed.ts && npx tsx tools/dictionary/export-published-sqlite.ts \\"${target}\\""`,
-);
+const exporter = "npx tsx tools/dictionary/export-published-sqlite.ts";
+if (running) {
+  run(`${exporter} "${target}"`);
+} else {
+  run("npm run build -w functions");
+  run(
+    "npx firebase emulators:exec --project demo-fallen --only auth,firestore,storage,functions " +
+      `"npx tsx tools/seed.ts && ${exporter} \\"${target}\\""`,
+  );
+}
