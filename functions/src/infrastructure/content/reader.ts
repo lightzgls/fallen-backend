@@ -7,11 +7,9 @@ import {
   commandRecord,
   deckRecord,
   importRowRecord,
-  limitRecord,
   revisionRecord,
   setWordRecord,
   speechRecord,
-  topicRecord,
 } from "../../contracts/content/records.js";
 import { db } from "../firebase/runtime.js";
 import { readWordVersion, resolveRelease } from "../dictionary/word-reader.js";
@@ -156,9 +154,5 @@ export function contentReader(transaction?: Transaction): ContentReader {
       if (!record) fail("NOT_FOUND");
       return record.speech;
     },
-    topic: (id) => get(`aiScenarios/${id}`, topicRecord),
-    topics: () =>
-      list(db.collection("aiScenarios").orderBy("__name__"), topicRecord),
-    limit: () => get("config/ai", limitRecord),
   };
 }

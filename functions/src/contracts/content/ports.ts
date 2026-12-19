@@ -40,18 +40,10 @@ export type DeckQueryStore = Pick<
 >;
 export type ConfigurationTransaction = Pick<
   ContentTransaction,
-  | "release"
-  | "releaseEntry"
-  | "wordVersion"
-  | "speech"
-  | "topic"
-  | "limit"
-  | "stageSpeech"
-  | "stageTopic"
-  | "stageLimit"
+  "release" | "releaseEntry" | "wordVersion" | "speech" | "stageSpeech"
 >;
 export type ConfigurationStore = CommandPort<ConfigurationTransaction> &
-  Pick<ContentStore, "active" | "speech" | "topics" | "topic" | "limit">;
+  Pick<ContentStore, "active" | "speech">;
 export type PublicationTransaction = Pick<
   ContentTransaction,
   | "processedCommand"

@@ -9,7 +9,7 @@ service cloud.firestore {
 
     // Personal data is readable only while its owner account is ACTIVE.
     // Every mutation goes through a Service. Admin claims grant no access to
-    // another learner's vocabulary, progress, game results or AI summaries.
+    // another learner's vocabulary, progress or game results.
     match /users/{uid} {
       allow get: if isActiveOwner(uid);
       allow list, create, update, delete: if false;
@@ -19,8 +19,8 @@ service cloud.firestore {
         allow read: if isActiveOwner(uid) && collectionName in [
           'personalWords', 'wordProgress', 'srsSchedules', 'studySessions',
           'assessmentEvents', 'flashcardPositions', 'learningDays',
-          'deckActivity', 'dashboard', 'aiDailyUsage', 'aiSessions',
-          'aiSummaries', 'profileAssets'
+          'deckActivity', 'dashboard',
+          'profileAssets'
         ];
         allow write: if false;
       }

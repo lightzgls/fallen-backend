@@ -10,8 +10,7 @@ Backend phục vụ Android và web admin React/TypeScript/Vite theo ba tab tài
 - Release từ điển, canonical wordId/alias, tìm exact/prefix/fuzzy, quan hệ từ và pipeline IAM riêng.
 - Một kho cá nhân; flashcard/SRS với CAS độc lập, receipt chống lặp, bookmark, ngày học và thống kê UTC+7.
 - Game pin nguồn/WordCopy, PREPARING, chấm lần đầu, skip/cancel và kỷ lục.
-- Admin: chọn từ chỉ đọc; draft/học liệu/ảnh; CSV/XLSX và ảnh/ZIP; preview/đối chiếu/apply; publish nguyên tử; TTS; tình huống/quota AI; xử lý báo lỗi.
-- AI qua Gemini adapter: quota phiên, turn lease, REPLY_READY/ACK, tối đa 15 cặp, tổng kết. Không lưu transcript/message/context/reply trong Firestore, Tasks hoặc log.
+- Admin: chọn từ chỉ đọc; draft/học liệu/ảnh; CSV/XLSX và ảnh/ZIP; preview/đối chiếu/apply; publish nguyên tử; TTS; xử lý báo lỗi.
 
 Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng backend](docs/backend-layers.md), [tổ chức module](docs/code-organization.md), [biên bản review độc lập](tests/review-record.md) và [bằng chứng nghiệm thu](docs/validation.md). Source thiết kế ở thư mục `fallen-design/` bên cạnh repo; Google Docs/Figma được liên kết trong contract.
 
@@ -122,28 +121,9 @@ Integration tests xóa dữ liệu emulator trước mỗi ca. Dừng phiên dem
 
 Chạy bộ kiểm thử Callable của Vocabulary Survival V4 bằng `npm run test:survival-v4`.
 
-Để kiểm thử hành trình 12 trận trên Android, mở một Android Emulator dành cho kiểm thử. Dùng `adb devices` để lấy serial rồi chạy từ checkout backend với `ANDROID_HOME` hoặc `adb` trên `PATH`.
-
-```powershell
-npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554
-```
-
-Lệnh build và cài APK debug cùng APK kiểm thử lên emulator đã chọn. Lệnh khởi động Firebase Emulator cho project `demo-fallen`, tạo tài khoản thử và chạy hành trình, khôi phục phiên cùng điều hướng. Dùng checkout Android có phần V4. Bộ kiểm thử đăng nhập và đăng xuất tài khoản thử trên APK debug.
-
-Nếu Android báo APK debug đang cài có chữ ký khác, chọn một emulator sạch để giữ dữ liệu trên emulator hiện tại.
-
-Để đo đòn phản công V4, kết nối và mở khóa máy Android, bật hoạt ảnh hệ thống rồi thay `SERIAL` bằng serial từ `adb devices`.
-
-```powershell
-npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL
-```
-
-Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) để giữ nguyên bản fallEN đang có trên máy. Lệnh chuẩn bị một lượt Đỡ Đòn đúng với hai đòn phản kích, chạy phép đo bằng `FrameMetrics` và in FPS theo vsync, P95 thời gian khung hình cùng số khoảng giữa khung hình kéo dài. Kết quả ghi rõ loại thiết bị. Dùng kết quả từ máy thật để đối chiếu mục tiêu 60 FPS.
 Lệnh build Functions, khởi động Auth, Firestore, Storage và Functions cho
 project `demo-fallen`, rồi kiểm thử cả V4 và các luồng học, game liên quan.
 Firestore dùng cổng riêng `18080` cho bộ kiểm thử này.
-Hai ca chuẩn bị tài khoản dành cho Android được bật khi có biến môi trường
-của bài kiểm thử thiết bị.
 
 Để đo số câu và tỷ lệ thắng của các hướng nâng cấp, chạy mô phỏng trên Combat Engine V4 với nhiều seed. Chế độ trace ghi từng lựa chọn Nâng Cấp, HP ở Điểm Nghỉ và diễn biến từng lượt theo mỗi chiến thuật.
 
@@ -178,14 +158,13 @@ Playwright tự mở Vite. Nếu chưa có Chrome, cài browser tương ứng tr
 
 ## Môi trường thật
 
-Chưa deploy Firebase production. Dùng project dev/staging/prod riêng; cấu hình client trong `admin-web/.env.local`, Functions theo `functions/.env.example`. Firebase client IDs và reCAPTCHA site key là cấu hình công khai. Service-account JSON, ADC token, Gemini key và App Check debug token không được đưa vào repo hoặc biến `VITE_*`.
+Chưa deploy Firebase production. Dùng project dev/staging/prod riêng; cấu hình client trong `admin-web/.env.local`, Functions theo `functions/.env.example`. Firebase client IDs và reCAPTCHA site key là cấu hình công khai. Service-account JSON, ADC token và App Check debug token không được đưa vào repo hoặc biến `VITE_*`.
 
 1. Đăng nhập Firebase CLI bằng cơ chế thông thường và chọn project thật rõ ràng (`--project <id>`); cấu hình Auth email/Google và authorized domains.
 2. Bật App Check cho Android/web. Các Callable production enforce App Check; emulator bỏ kiểm tra này. App Check không thay quyền Auth/claims/owner.
 3. Cấp `contentAdmin` bằng operator IAM/ADC: `GCLOUD_PROJECT=<id> npx tsx tools/grant-admin.ts <uid>` (PowerShell đặt `$env:GCLOUD_PROJECT`). Người dùng refresh ID token sau thay đổi quyền; không có đăng ký tự cấp admin.
-4. Thiết lập Secret Manager: `firebase functions:secrets:set GEMINI_API_KEY --project <id>`. Model mặc định theo thiết kế là `gemini-3.8-flash`; xác minh model/free-tier được cấp cho project trước khi sử dụng. Không tự fallback sang model trả phí. Không có khóa thật trong repo.
-5. Deploy Rules/indexes/Functions/Hosting sau khi các check đạt. Cấp IAM tối thiểu cho Functions, Cloud Tasks enqueuer/invoker, Secret Manager và Storage; pipeline từ điển dùng danh tính operator riêng. Không cấp pipeline cho Content Admin.
-6. Bật TTL cho `accountDeletionJobs.expiresAt`; chỉ COMPLETE được gán expiry. TTL không xóa cây User thay worker. Avatar GC dùng Scheduler hằng ngày; reminder/widget vẫn thuộc Android.
+4. Deploy Rules/indexes/Functions/Hosting sau khi các check đạt. Cấp IAM tối thiểu cho Functions, Cloud Tasks enqueuer/invoker và Storage; pipeline từ điển dùng danh tính operator riêng. Không cấp pipeline cho Content Admin.
+5. Bật TTL cho `accountDeletionJobs.expiresAt`; chỉ COMPLETE được gán expiry. TTL không xóa cây User thay worker. Avatar GC dùng Scheduler hằng ngày; reminder/widget vẫn thuộc Android.
 
 Tác vụ dài có event dispatch + Cloud Tasks retry; dữ liệu trạng thái/receipt là nguồn chính thức, không giả định event chỉ chạy một lần. Emulator không chứng minh IAM/Tasks/Scheduler production hoạt động; cần kiểm tra staging trước phát hành.
 

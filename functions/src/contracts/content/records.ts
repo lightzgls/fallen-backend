@@ -117,23 +117,6 @@ export const speechRecord = z
     version: z.number(),
   })
   .passthrough();
-export const topicRecord = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    context: z.string(),
-    learnerRole: z.string(),
-    aiRole: z.string(),
-    goal: z.string(),
-    openingLine: z.string(),
-    guide: z.string(),
-    active: z.boolean(),
-    version: z.number(),
-  })
-  .passthrough();
-export const limitRecord = z
-  .object({ maxSessionsPerDay: z.number(), version: z.number() })
-  .passthrough();
 export interface ReleaseRecord {
   id: string;
   state: string;
@@ -155,5 +138,3 @@ export type ImportRowRecord = z.infer<typeof importRowRecord>;
 export type BatchRecord = z.infer<typeof batchRecord>;
 export type CommandRecord = z.infer<typeof commandRecord>;
 export type SpeechRecord = z.infer<typeof speechRecord>;
-export type TopicRecord = z.infer<typeof topicRecord>;
-export type LimitRecord = z.infer<typeof limitRecord>;

@@ -29,6 +29,7 @@ export {
   getSavedWords,
   getSavedWordCount,
   syncVocabulary,
+  syncLearnerData,
   getDueWords,
   getStudySource,
   getStudyPlace,
@@ -107,11 +108,6 @@ export {
   getImageAsset,
   getSpeech,
   saveSpeech,
-  listTopics,
-  getTopic,
-  saveTopic,
-  getLimit,
-  saveLimit,
 } from "./routes/content.js";
 export {
   submitReport,
@@ -123,16 +119,6 @@ export {
   updateReportStatus,
   closeReport,
 } from "./routes/reports.js";
-export {
-  getChatWords,
-  getTopics,
-  startChat,
-  sendMessage,
-  acknowledgeTurn,
-  endChat,
-  getChatHistory,
-  getChatSummary,
-} from "./routes/chat.js";
 export { getCommandStatus } from "./routes/commands.js";
 export {
   backgroundWorker,

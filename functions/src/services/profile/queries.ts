@@ -56,14 +56,6 @@ export async function getDeletionInfo(actor: Actor, store: ProfileStore) {
   return {
     requiresRecentAuthentication: true,
     retentionDays: 7,
-    scope: [
-      "profile",
-      "vocabulary",
-      "learning",
-      "games",
-      "aiSummaries",
-      "reports",
-      "avatars",
-    ],
+    scope: ["profile", "vocabulary", "learning", "games", "reports", "avatars"],
   };
 }

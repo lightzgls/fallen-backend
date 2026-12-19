@@ -52,7 +52,6 @@ describe("stable Callable error contract", () => {
     ["WORD_NOT_FOUND", "not-found"],
     ["VALIDATION_FAILED", "invalid-argument"],
     ["COMMAND_REUSED", "invalid-argument"],
-    ["AI_DAILY_LIMIT", "resource-exhausted"],
     ["RATE_LIMITED", "resource-exhausted"],
     ["ACCOUNT_DELETING", "failed-precondition"],
   ] as const)(
