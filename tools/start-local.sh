@@ -6,6 +6,7 @@ serial=""
 startup_timeout=180
 setup_all=false
 kala_venv=""
+skip_offline=false
 
 usage() {
   cat <<'EOF'
@@ -14,6 +15,7 @@ Usage: start-local.sh [options]
   --mobile, -Mobile                     Connect/install/launch sibling ../fallen-mobile Android debug app
   --serial, -Serial <id>                ADB device serial (e.g. emulator-5554)
   --kala-venv, -KalaVenv <path>         Custom Python 3.12 venv path for KALA setup
+  --skip-offline, -SkipOffline          Install the app without building its offline dictionary first
   --startup-timeout, -StartupTimeoutSeconds <sec>  Startup wait timeout (1-3600, default 180)
   -h, --help                            Show this help message
 EOF
@@ -45,6 +47,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --kala-venv=*)
       kala_venv="${1#*=}"
+      shift
+      ;;
+    --skip-offline|-SkipOffline)
+      skip_offline=true
       shift
       ;;
     --startup-timeout|-StartupTimeoutSeconds)
@@ -80,6 +86,11 @@ admin_env_file="$repo_root/admin-web/.env.local"
 admin_env_example="$repo_root/admin-web/.env.example"
 mobile_root="$workspace_root/fallen-mobile"
 mobile_script="$mobile_root/tools/start-firebase-emulator.sh"
+offline_script="$mobile_root/tools/build-offline.mjs"
+build_offline=false
+if $setup_all && $mobile && ! $skip_offline; then
+  build_offline=true
+fi
 
 # shellcheck source=./emulator-env.sh
 source "$script_dir/emulator-env.sh"
@@ -96,6 +107,10 @@ fi
 
 if $mobile && [[ ! -f "$mobile_script" && ! -x "$mobile_root/gradlew" ]]; then
   echo "Khong tim thay thu muc hoac script Android tai: $mobile_root" >&2
+  exit 1
+fi
+if $build_offline && [[ ! -f "$offline_script" ]]; then
+  echo "Khong tim thay $offline_script. Hay cap nhat fallen-mobile sang nhanh beta." >&2
   exit 1
 fi
 
@@ -503,6 +518,10 @@ while true; do
       echo "Admin:       http://127.0.0.1:$admin_port"
       if [[ -n "$ui_port" ]]; then
         echo "Emulator UI: http://127.0.0.1:$ui_port"
+      fi
+      if $build_offline; then
+        echo "Dang tao kho tu dien cho app Android..."
+        FALLEN_LOCAL_BACKEND_ROOT="$repo_root" node "$offline_script" --running --python "$kala_python"
       fi
       if $mobile; then
         connect_mobile_app

@@ -18,6 +18,8 @@ Xem [contract và kiến trúc](docs/architecture.md), [các lớp và luồng b
 
 ## Setup fallen-backend trên Windows / Ubuntu
 
+Máy mới cần cả app Android thì làm theo [Máy mới](https://github.com/lightzgls/fallen-mobile/blob/beta/README.md#máy-mới) trong repo `fallen-mobile` (repo riêng tư, cần được cấp quyền). Phần này đủ để chạy backend và web admin.
+
 Clone nhánh `beta` và mở thư mục backend.
 
 ```text
@@ -41,7 +43,7 @@ Lệnh cài dependencies theo `package-lock.json`, chạy setup KALA/E5/FAISS c�
 
 Đến khi terminal báo server sẵn sàng, mở [web admin](http://127.0.0.1:5173) hoặc [Emulator UI](http://127.0.0.1:4000). Dùng tài khoản demo ở phần bên dưới. Giữ terminal mở trong lúc sử dụng và nhấn `Ctrl+C` để dừng. Nếu đã có phiên local dùng các cổng mặc định, hãy dừng phiên đó trước khi chạy setup. Có thể truyền `-- -KalaVenv <đường-dẫn>` (Windows) hoặc `-- --kala-venv <đường-dẫn>` (Ubuntu) nếu muốn dùng môi trường Python riêng.
 
-Để mở cả Android debug, clone repo [fallen-mobile](https://github.com/lightzgls/fallen-mobile/tree/beta) nhánh `beta` cạnh `fallen-backend`, cài Android SDK Platform 37 và bật emulator hoặc kết nối thiết bị đã bật USB debugging. Từ `fallen-backend`, chạy `npm.cmd run setup:all -- -Mobile` (Windows) hoặc `npm run setup:all -- --mobile` (Ubuntu). Có thể thêm `-Serial` / `--serial <id>` để chọn thiết bị.
+Để mở cả Android debug, clone repo [fallen-mobile](https://github.com/lightzgls/fallen-mobile/tree/beta) nhánh `beta` cạnh `fallen-backend`, cài Android SDK Platform 37 và bật emulator hoặc kết nối thiết bị đã bật USB debugging. Từ `fallen-backend`, chạy `npm.cmd run setup:all -- -Mobile` (Windows) hoặc `npm run setup:all -- --mobile` (Ubuntu). Setup xuất từ điển từ phiên Firebase đang chạy thành kho nội dung cho app, rồi mới build và cài app. Có thể thêm `-Serial` / `--serial <id>` để chọn thiết bị, hoặc `-SkipOffline` / `--skip-offline` để bỏ bước tạo kho.
 
 Setup tự tải gói [KALA chủ đề v3](https://github.com/lightzgls/fallen-backend/releases/tag/kala-topics-v3) gồm dữ liệu nhãn và index đi kèm, kiểm tra SHA-256 rồi nạp 14 chủ đề. Gói giữ cờ rà soát cho 79.011 nghĩa và ưu tiên các nhãn chắc hơn khi truy xuất. Setup mở dịch vụ E5 + FAISS trên `127.0.0.1:8786`. Android lưu tối đa 50 lượt tra cứu hoàn tất gần nhất trên thiết bị, riêng theo tài khoản. E5 + FAISS dùng toàn bộ index 254.019 nghĩa KALA để tìm ứng viên từ nhãn chủ đề và mô tả, rồi lọc theo trình độ A1–B1. Nghĩa khớp nhiều nhóm và chủ đề của buổi học gần nhất được cộng điểm. Màn Hôm nay phân bổ tối đa 10 thẻ giữa tối đa ba nhóm nổi bật. Luồng chọn thẻ loại nghĩa đã học, đã nhớ hoặc đã gặp và dùng kết quả ôn để điều chỉnh độ khó. Khi thiếu lịch sử, model dùng mô tả chủ đề đang học hoặc chủ đề đã chọn. Android có thể mở lại gói đã tải nếu dịch vụ gợi ý tạm thời chưa sẵn sàng.
 
@@ -80,7 +82,7 @@ npm run seed
 Nếu muốn mở cả app Android, bật emulator Android hoặc kết nối thiết bị đã bật
 USB debugging, rồi chạy `npm.cmd run start:local -- -Mobile` (Windows) hoặc `npm run start:local -- --mobile` (Ubuntu) thay cho lệnh trên.
 Script tự nạp dữ liệu demo, cấu hình `adb reverse`, rồi build, cài và mở app
-debug. Nếu có nhiều thiết bị, thêm `-Serial emulator-5554` hoặc `--serial emulator-5554` với serial tương ứng.
+debug. Lệnh này không tạo kho từ điển cho app; máy mới nên dùng `setup:all`. Nếu có nhiều thiết bị, thêm `-Serial emulator-5554` hoặc `--serial emulator-5554` với serial tương ứng.
 Giữ terminal này mở khi dùng app.
 
 Lệnh `npm run seed` dùng 50 mục từ Anh–Việt tự soạn từ `tools/dictionary/sample-dictionary.json` khi Emulator chưa có release.

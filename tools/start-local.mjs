@@ -15,6 +15,7 @@ if (process.platform === "win32") {
     ["--mobile", "-Mobile"],
     ["--serial", "-Serial"],
     ["--kala-venv", "-KalaVenv"],
+    ["--skip-offline", "-SkipOffline"],
     ["--startup-timeout", "-StartupTimeoutSeconds"],
   ]);
   command = "powershell";
